@@ -161,7 +161,7 @@ export function buildServer(c: Container, config: Pick<Config, 'corsOrigin' | 'a
     r.get('/api/v1/spaces/:sid/goals', async (req) => ({ goals: await app.goals.list(req.userId, sid.parse(req.params).sid) }));
     r.post('/api/v1/spaces/:sid/goals', async (req, reply) => {
       const body = z.object({
-        name: z.string(), icon: z.string().max(8).optional(), targetAmount: money, targetDate: date.nullish(),
+        name: z.string(), icon: z.string().max(32).optional(), targetAmount: money, targetDate: date.nullish(),
       }).parse(req.body);
       return reply.code(201).send({ goal: await app.goals.create(req.userId, sid.parse(req.params).sid, body) });
     });

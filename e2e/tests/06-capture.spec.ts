@@ -22,7 +22,7 @@ test('ketik: kalimat bebas dibaca jadi nominal, jenis, kategori lalu disimpan', 
   await expect(dlg.getByRole('button', { name: 'Lanjut' })).toBeDisabled();
   await dlg.getByLabel('Ceritakan transaksimu').fill('makan siang gofood 45rb');
   await expect(dlg.getByTestId('parsed-amount')).toHaveText('Rp 45.000');
-  await expect(dlg.getByTestId('parsed-meta')).toContainText('Pengeluaran · 🍜 Makan & Minum');
+  await expect(dlg.getByTestId('parsed-meta')).toContainText('Pengeluaran · Makan & Minum');
   await shot(page, '27-ketik');
   await dlg.getByRole('button', { name: 'Lanjut' }).click();
 
@@ -41,7 +41,7 @@ test('ketik: kalimat bebas dibaca jadi nominal, jenis, kategori lalu disimpan', 
   await openChooser(page);
   await chooser(page).getByRole('button', { name: 'Ketik' }).click();
   await page.getByLabel('Ceritakan transaksimu').fill('gaji desember 8jt');
-  await expect(page.getByTestId('parsed-meta')).toContainText('Pemasukan · 💼 Gaji');
+  await expect(page.getByTestId('parsed-meta')).toContainText('Pemasukan · Gaji');
 });
 
 test('bicara: hasil pengenalan suara masuk ke pembaca kalimat', async ({ page }) => {
@@ -145,9 +145,9 @@ test('offline: catatan disimpan di perangkat lalu dikirim otomatis saat online',
 
 test('streak: hari berturut-turut mencatat tampil di beranda', async ({ page }) => {
   await register(page, 'Umar');
-  await expect(page.getByTestId('streak')).toHaveText('🔥 0 hari');
+  await expect(page.getByTestId('streak')).toHaveText('0 hari');
   await addTransaction(page, { amount: '10000', category: 'Makan & Minum' });
   await page.goto('/');
-  await expect(page.getByTestId('streak')).toHaveText('🔥 1 hari');
+  await expect(page.getByTestId('streak')).toHaveText('1 hari');
   await shot(page, '32-beranda-streak');
 });

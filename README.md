@@ -15,7 +15,7 @@ Aplikasi pencatat keuangan pribadi & keluarga. Fase 1: **web** (mobile-first, re
 ```
 packages/core   domain (entitas, aturan bisnis) + application (use case) + ports  — TypeScript murni, tanpa dependensi
 apps/api        adapter: Fastify (HTTP), SQLite (repository), scrypt/HS256 (auth), Yahoo Finance (pasar)
-apps/web        React + Vite + Tailwind + TanStack Query
+apps/web        React + Vite + Tailwind v4 + shadcn/ui (Radix) + Lucide + TanStack Query; arah desain di DESIGN.md
 e2e             Playwright (menjalankan API + web sungguhan)
 ```
 Dependensi mengarah ke dalam: `api`/`web` → `core`. Use case hanya bergantung pada interface (`ports.ts`), sehingga database/penyedia harga mudah diganti (mis. Postgres). Wiring ada di `apps/api/src/composition.ts`.

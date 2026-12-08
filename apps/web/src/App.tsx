@@ -1,6 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { Layout } from './components/Layout';
-import { Spinner } from './components/ui';
+import { Spinner } from './components/kit';
 import { SessionProvider } from './lib/session';
 import { AccountPage } from './pages/Account';
 import { LoginPage, RegisterPage } from './pages/Auth';

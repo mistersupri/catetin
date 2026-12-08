@@ -133,7 +133,10 @@ describe('money flow', () => {
     expect((await call('DELETE', `${base}/transactions/${list[0].id}`, ani.token)).status).toBe(204);
 
     const dash = (await call('GET', `${base}/dashboard?month=2026-12`, ani.token)).body;
-    expect(dash).toMatchObject({ totalBalance: 1_000_000 + 5_000_000 - 350_000, income: 5_000_000, expense: 350_000, memberCount: 2 });
+    expect(dash).toMatchObject({ totalBalance: 1_000_000 + 5_000_000 - 350_000, income: 5_000_000, expense: 350_000, memberCount: 2, todayExpense: 0 });
+    const day = (await call('GET', `${base}/dashboard?month=2026-12&today=2026-12-03`, ani.token)).body;
+    expect(day.todayExpense).toBe(150_000);
+    expect(food.icon).toBe('utensils');
   });
 });
 

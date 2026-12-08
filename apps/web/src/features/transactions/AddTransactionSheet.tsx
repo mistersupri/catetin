@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import type { QuickEntry, TransactionType } from '@catetin/core';
-import { Button, ErrorNote, Field, Input, MoneyInput, Segmented, Select, Sheet, cx } from '../../components/ui';
+import { Button, ErrorNote, Field, Input, MoneyInput, Segmented, Select, Sheet, cx } from '../../components/kit';
 import { api } from '../../lib/api';
 import { todayStr } from '../../lib/format';
+import { iconByName } from '../../lib/icons';
 import { enqueueTransaction, isNetworkError } from '../../lib/offline';
 import { useSession } from '../../lib/session';
 
@@ -75,10 +76,10 @@ export function AddTransactionSheet({ open, onClose, initial }: { open: boolean;
               {cats.map((c) => (
                 <button
                   key={c.id} type="button" aria-pressed={categoryId === c.id} onClick={() => setCategoryId(c.id)}
-                  className={cx('flex min-h-16 flex-col items-center justify-center gap-0.5 rounded-xl border px-1 py-2 text-center text-xs font-semibold transition',
-                    categoryId === c.id ? 'border-brand-600 bg-brand-50 text-brand-800' : 'border-line bg-white hover:bg-canvas')}
+                  className={cx('flex min-h-[72px] flex-col items-center justify-center gap-1.5 rounded-2xl border px-1 py-2 text-center text-xs font-semibold outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/40',
+                    categoryId === c.id ? 'border-primary bg-secondary text-secondary-foreground' : 'bg-background hover:bg-muted')}
                 >
-                  <span className="text-xl" aria-hidden>{c.icon}</span>{c.name}
+                  {(() => { const I = iconByName(c.icon); return <I className="size-5 text-primary" aria-hidden />; })()}{c.name}
                 </button>
               ))}
             </div>
@@ -106,7 +107,7 @@ export function AddTransactionSheet({ open, onClose, initial }: { open: boolean;
         <Field label="Catatan (opsional)">{(id) => <Input id={id} value={note} maxLength={200} placeholder="Mis. makan siang bareng" onChange={(e) => setNote(e.target.value)} />}</Field>
 
         <ErrorNote error={save.error} />
-        <Button type="submit" className="w-full" disabled={!ready || save.isPending}>{save.isPending ? 'Menyimpan…' : 'Simpan'}</Button>
+        <Button type="submit" size="lg" shape="pill" className="w-full" disabled={!ready || save.isPending}>{save.isPending ? 'Menyimpan…' : 'Simpan'}</Button>
       </form>
     </Sheet>
   );

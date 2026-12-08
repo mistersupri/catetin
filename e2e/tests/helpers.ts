@@ -24,7 +24,7 @@ export async function register(page: Page, name: string, password = 'rahasia123'
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Kata sandi').fill(password);
   await page.getByRole('button', { name: 'Daftar' }).click();
-  await expect(page.getByRole('heading', { name: 'Pribadi' })).toBeVisible();
+  await expect(page.getByTestId('month-expense')).toBeVisible();
   return { email, password };
 }
 

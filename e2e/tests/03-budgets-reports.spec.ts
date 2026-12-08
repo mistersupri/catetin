@@ -9,7 +9,7 @@ test('anggaran: buat, pantau pemakaian, peringatan saat melebihi batas', async (
 
   await page.getByRole('button', { name: '+ Anggaran' }).click();
   const dlg = page.getByRole('dialog', { name: 'Atur anggaran' });
-  await dlg.getByLabel('Kategori').selectOption({ label: '🍜 Makan & Minum' });
+  await dlg.getByLabel('Kategori').selectOption({ label: 'Makan & Minum' });
   await dlg.getByLabel('Batas per bulan').fill('500000');
   await dlg.getByRole('button', { name: 'Simpan anggaran' }).click();
   await expect(page.getByTestId('budget-item')).toHaveCount(1);

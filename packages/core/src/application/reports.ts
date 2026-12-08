@@ -93,6 +93,7 @@ export function reportUseCases(d: Deps) {
         portfolio: { totalValue: portfolio.totalValue, totalPnl: portfolio.totalPnl, totalPnlPct: portfolio.totalPnlPct,
           count: portfolio.holdings.length },
         recent: await enrichTransactions(d, spaceId, recent),
+        todayExpense: sum(real.filter((t) => t.type === 'expense' && t.date === todayStr)),
         netWorth: totalBalance + portfolio.totalValue,
         streak: streakDays(mine.map((t) => t.date), todayStr),
       };

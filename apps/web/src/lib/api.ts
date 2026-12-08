@@ -57,6 +57,7 @@ export interface Dashboard {
   portfolio: { totalValue: number; totalPnl: number; totalPnlPct: number; count: number };
   recent: TransactionView[];
   streak: number;
+  todayExpense: number;
 }
 export interface MonthlyReport {
   month: string; income: number; expense: number; net: number;

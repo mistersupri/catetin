@@ -29,7 +29,7 @@ export function goalUseCases(d: Deps) {
       assertPositiveInt(input.targetAmount, 'Target');
       if (input.targetDate) assertDate(input.targetDate, 'Tanggal target');
       const goal: Goal = {
-        id: d.ids.next(), spaceId, name, icon: input.icon || '🎯', targetAmount: input.targetAmount,
+        id: d.ids.next(), spaceId, name, icon: input.icon || 'target', targetAmount: input.targetAmount,
         savedAmount: 0, targetDate: input.targetDate || null, createdAt: d.clock.now().toISOString(),
       };
       await d.goals.create(goal);

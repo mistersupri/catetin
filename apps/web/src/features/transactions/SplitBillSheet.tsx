@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Button, ErrorNote, Field, Input, MoneyInput, Select, Sheet } from '../../components/ui';
+import { Button, ErrorNote, Field, Input, MoneyInput, Select, Sheet } from '../../components/kit';
 import { api } from '../../lib/api';
 import { formatRupiah, todayStr } from '../../lib/format';
 import { useSession } from '../../lib/session';
@@ -46,13 +46,13 @@ export function SplitBillSheet({ open, onClose }: { open: boolean; onClose(): vo
           <Field label="Kategori">{(id) => <Select id={id} value={cid} onChange={(e) => setCategoryId(e.target.value)}>{expenseCats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select>}</Field>
         </div>
         {total > 0 && names.length > 0 && (
-          <div className="rounded-2xl bg-brand-50 p-4 text-sm" data-testid="split-summary">
+          <div className="rounded-2xl bg-secondary p-4 text-sm" data-testid="split-summary">
             <p><b>{people} orang</b> · masing-masing <b className="num">{formatRupiah(share)}</b></p>
-            <p className="mt-1 text-muted">Bagianmu {formatRupiah(myShare)} dicatat sebagai pengeluaran. {names.length} teman berutang total {formatRupiah(share * names.length)}.</p>
+            <p className="mt-1 text-muted-foreground">Bagianmu {formatRupiah(myShare)} dicatat sebagai pengeluaran. {names.length} teman berutang total {formatRupiah(share * names.length)}.</p>
           </div>
         )}
         <ErrorNote error={save.error} />
-        <Button type="submit" className="w-full" disabled={!ok || save.isPending}>Simpan</Button>
+        <Button type="submit" size="lg" shape="pill" className="w-full" disabled={!ok || save.isPending}>Simpan</Button>
       </form>
     </Sheet>
   );

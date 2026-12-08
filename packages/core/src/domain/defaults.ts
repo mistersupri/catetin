@@ -1,27 +1,28 @@
 import type { Category, CategoryType } from './entities.js';
 
+/** `icon` is a Lucide icon name (kebab-case); clients map it to a component. */
 export const DEFAULT_CATEGORIES: ReadonlyArray<Pick<Category, 'name' | 'type' | 'icon'>> = [
   ...(
     [
-      ['Makan & Minum', '🍜'],
-      ['Belanja', '🛍️'],
-      ['Transportasi', '🚗'],
-      ['Tagihan', '💡'],
-      ['Rumah', '🏠'],
-      ['Kesehatan', '💊'],
-      ['Pendidikan', '🎓'],
-      ['Hiburan', '🎬'],
-      ['Keluarga', '👨‍👩‍👧'],
-      ['Lainnya', '📦'],
+      ['Makan & Minum', 'utensils'],
+      ['Belanja', 'shopping-bag'],
+      ['Transportasi', 'car'],
+      ['Tagihan', 'receipt'],
+      ['Rumah', 'house'],
+      ['Kesehatan', 'heart-pulse'],
+      ['Pendidikan', 'graduation-cap'],
+      ['Hiburan', 'clapperboard'],
+      ['Keluarga', 'users'],
+      ['Lainnya', 'package'],
     ] as const
   ).map(([name, icon]) => ({ name, icon, type: 'expense' as CategoryType })),
   ...(
     [
-      ['Gaji', '💼'],
-      ['Bonus', '🎁'],
-      ['Bisnis', '🏪'],
-      ['Investasi', '📈'],
-      ['Lainnya', '💰'],
+      ['Gaji', 'briefcase'],
+      ['Bonus', 'gift'],
+      ['Bisnis', 'store'],
+      ['Investasi', 'trending-up'],
+      ['Lainnya', 'wallet'],
     ] as const
   ).map(([name, icon]) => ({ name, icon, type: 'income' as CategoryType })),
 ];

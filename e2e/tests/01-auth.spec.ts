@@ -35,7 +35,7 @@ test('daftar, keluar, gagal masuk dengan sandi salah, lalu masuk lagi', async ({
 
   await page.getByLabel('Kata sandi').fill(password);
   await page.getByRole('button', { name: 'Masuk' }).click();
-  await expect(page.getByRole('heading', { name: 'Pribadi' })).toBeVisible();
+  await expect(page.getByTestId('month-expense')).toBeVisible();
 });
 
 test('email yang sama tidak bisa mendaftar dua kali', async ({ page, context }) => {

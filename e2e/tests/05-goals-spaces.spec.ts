@@ -9,7 +9,7 @@ test('tujuan: buat dan setor', async ({ page }) => {
   const dlg = page.getByRole('dialog', { name: 'Tujuan baru' });
   await dlg.getByLabel('Nama tujuan').fill('Dana darurat');
   await dlg.getByLabel('Target nominal').fill('10000000');
-  await dlg.getByRole('button', { name: '🛟' }).click();
+  await dlg.getByRole('button', { name: 'Dana darurat' }).click();
   await shot(page, '19-tujuan-form');
   await dlg.getByRole('button', { name: 'Simpan tujuan' }).click();
   await expect(page.getByTestId('goal-card')).toContainText('Dana darurat');

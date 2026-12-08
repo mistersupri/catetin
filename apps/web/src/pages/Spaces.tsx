@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Copy } from 'lucide-react';
+import { Copy, UserRound, Users } from 'lucide-react';
 import { useState } from 'react';
-import { Button, Card, ErrorNote, Field, Input, PageHeader, Spinner } from '../components/ui';
+import { Button, Card, ErrorNote, IconTile, Field, Input, PageHeader, Spinner } from '../components/kit';
 import { api } from '../lib/api';
 import { useSession } from '../lib/session';
 
@@ -41,29 +41,29 @@ export function SpacesPage() {
       {!d ? <Spinner /> : (
         <Card>
           <div className="flex items-center gap-3">
-            <span className="grid size-12 place-items-center rounded-xl bg-brand-50 text-2xl" aria-hidden>{d.space.kind === 'family' ? '👨‍👩‍👧' : '👤'}</span>
-            <div><h2 className="text-lg font-extrabold">{d.space.name}</h2><p className="text-xs text-muted">{d.space.kind === 'family' ? 'Space keluarga' : 'Space pribadi'} · {d.members.length} anggota</p></div>
+            <IconTile icon={d.space.kind === 'family' ? Users : UserRound} className="size-12" />
+            <div><h2 className="text-lg font-extrabold">{d.space.name}</h2><p className="text-xs text-muted-foreground">{d.space.kind === 'family' ? 'Space keluarga' : 'Space pribadi'} · {d.members.length} anggota</p></div>
           </div>
 
           {d.space.kind === 'family' && (
-            <div className="mt-4 rounded-2xl bg-brand-50 p-4">
-              <p className="text-sm font-semibold text-brand-900">Kode undangan</p>
+            <div className="mt-4 rounded-2xl bg-secondary p-4">
+              <p className="text-sm font-semibold text-secondary-foreground">Kode undangan</p>
               <div className="mt-1 flex items-center justify-between gap-2">
-                <code className="text-2xl font-extrabold tracking-[0.2em] text-brand-800" data-testid="invite-code">{d.space.inviteCode}</code>
-                <Button size="sm" variant="soft" onClick={copy}><Copy size={15} aria-hidden />{copied ? 'Tersalin' : 'Salin'}</Button>
+                <code className="text-2xl font-extrabold tracking-[0.2em] text-secondary-foreground" data-testid="invite-code">{d.space.inviteCode}</code>
+                <Button size="sm" variant="secondary" onClick={copy}><Copy size={15} aria-hidden />{copied ? 'Tersalin' : 'Salin'}</Button>
               </div>
-              <p className="mt-1 text-xs text-brand-800/80">Bagikan ke anggota keluarga. Mereka masuk lewat “Gabung space”.</p>
+              <p className="mt-1 text-xs text-secondary-foreground/80">Bagikan ke anggota keluarga. Mereka masuk lewat “Gabung space”.</p>
             </div>
           )}
 
           <h3 className="mb-1 mt-5 font-bold">Anggota</h3>
-          <ul className="divide-y divide-line" aria-label="Anggota space">
+          <ul className="divide-y divide-border" aria-label="Anggota space">
             {d.members.map((m) => (
               <li key={m.userId} className="flex items-center gap-3 py-3" data-testid="member-row">
-                <span className="grid size-10 place-items-center rounded-full bg-brand-100 font-extrabold text-brand-800" aria-hidden>{m.name[0]}</span>
-                <div className="flex-1"><p className="font-semibold">{m.name}{m.userId === user.id && <span className="text-muted"> (kamu)</span>}</p><p className="text-xs text-muted">{m.role === 'owner' ? 'Pemilik' : 'Anggota'} · {m.email}</p></div>
+                <span className="grid size-10 place-items-center rounded-full bg-secondary font-extrabold text-secondary-foreground" aria-hidden>{m.name[0]}</span>
+                <div className="flex-1"><p className="font-semibold">{m.name}{m.userId === user.id && <span className="text-muted-foreground"> (kamu)</span>}</p><p className="text-xs text-muted-foreground">{m.role === 'owner' ? 'Pemilik' : 'Anggota'} · {m.email}</p></div>
                 {d.space.kind === 'family' && m.role !== 'owner' && (d.role === 'owner' || m.userId === user.id) && (
-                  <Button size="sm" variant="danger" onClick={() => kick.mutate(m.userId)}>{m.userId === user.id ? 'Keluar' : 'Keluarkan'}</Button>
+                  <Button size="sm" variant="destructive" onClick={() => kick.mutate(m.userId)}>{m.userId === user.id ? 'Keluar' : 'Keluarkan'}</Button>
                 )}
               </li>
             ))}
