@@ -1,0 +1,153 @@
+/** All money is stored as integer Rupiah. Quantities (grams, shares, units) are decimals. */
+
+export interface User {
+  id: string;
+  email: string;
+  name: string;
+  passwordHash: string;
+  createdAt: string;
+}
+export type PublicUser = Omit<User, 'passwordHash'>;
+
+export type SpaceKind = 'personal' | 'family';
+export interface Space {
+  id: string;
+  name: string;
+  kind: SpaceKind;
+  inviteCode: string;
+  ownerId: string;
+  createdAt: string;
+}
+export type MemberRole = 'owner' | 'member';
+export interface Member {
+  spaceId: string;
+  userId: string;
+  role: MemberRole;
+  joinedAt: string;
+}
+export interface MemberView extends Member {
+  name: string;
+  email: string;
+}
+
+export type WalletType = 'cash' | 'bank' | 'ewallet' | 'other';
+export interface Wallet {
+  id: string;
+  spaceId: string;
+  name: string;
+  type: WalletType;
+  initialBalance: number;
+  createdAt: string;
+}
+export interface WalletView extends Wallet {
+  balance: number;
+}
+
+export type CategoryType = 'expense' | 'income';
+export interface Category {
+  id: string;
+  spaceId: string;
+  name: string;
+  type: CategoryType;
+  icon: string;
+}
+
+export type TransactionType = 'expense' | 'income' | 'transfer';
+export interface Transaction {
+  id: string;
+  spaceId: string;
+  type: TransactionType;
+  amount: number;
+  walletId: string;
+  toWalletId: string | null;
+  categoryId: string | null;
+  note: string;
+  /** Local calendar date, `YYYY-MM-DD`. */
+  date: string;
+  createdBy: string;
+  createdAt: string;
+}
+
+export interface Budget {
+  id: string;
+  spaceId: string;
+  categoryId: string;
+  /** Monthly limit, repeats every month. */
+  amount: number;
+}
+export interface BudgetStatus extends Budget {
+  categoryName: string;
+  categoryIcon: string;
+  spent: number;
+  remaining: number;
+  /** 0..n (can exceed 1 when overspent). */
+  ratio: number;
+  level: 'ok' | 'warning' | 'over';
+}
+
+export interface Goal {
+  id: string;
+  spaceId: string;
+  name: string;
+  icon: string;
+  targetAmount: number;
+  savedAmount: number;
+  targetDate: string | null;
+  createdAt: string;
+}
+
+export type AssetKind = 'gold' | 'stock' | 'mutual_fund';
+export interface Holding {
+  id: string;
+  spaceId: string;
+  kind: AssetKind;
+  /** Gold: `GOLD`; stocks: ticker such as `BBCA`; funds: free text id. */
+  symbol: string;
+  name: string;
+  quantity: number;
+  /** Average cost per unit in Rupiah. */
+  avgCost: number;
+  /** User-entered price/NAV used for mutual funds or when no live quote exists. */
+  manualPrice: number | null;
+  manualPriceAt: string | null;
+  createdAt: string;
+}
+export interface HoldingTrade {
+  id: string;
+  holdingId: string;
+  side: 'buy' | 'sell';
+  quantity: number;
+  price: number;
+  date: string;
+  createdBy: string;
+}
+
+export type QuoteSource = 'yahoo' | 'simulated' | 'manual';
+export interface Quote {
+  kind: AssetKind;
+  symbol: string;
+  /** Rupiah per unit (gram / share / NAV unit). */
+  price: number;
+  /** Percentage change vs previous close, when known. */
+  changePct: number | null;
+  asOf: string;
+  source: QuoteSource;
+}
+
+export interface HoldingView extends Holding {
+  price: number;
+  priceSource: QuoteSource;
+  priceAsOf: string;
+  changePct: number | null;
+  value: number;
+  cost: number;
+  pnl: number;
+  pnlPct: number;
+}
+export interface Portfolio {
+  holdings: HoldingView[];
+  totalValue: number;
+  totalCost: number;
+  totalPnl: number;
+  totalPnlPct: number;
+}

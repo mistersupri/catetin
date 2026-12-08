@@ -1,0 +1,185 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { FastifyInstance } from 'fastify';
+import { buildContainer, type Container } from './composition.js';
+import { buildServer } from './http/server.js';
+import type { Config } from './config.js';
+
+const config: Config = {
+  port: 0, host: '127.0.0.1', databaseFile: ':memory:', jwtSecret: 'test', corsOrigin: true,
+  marketProvider: 'simulated', marketFallback: 'none', authRateLimit: 1000,
+};
+
+let container: Container;
+let server: FastifyInstance;
+beforeEach(() => {
+  container = buildContainer(config);
+  server = buildServer(container, config);
+});
+afterEach(async () => {
+  await server.close();
+  container.close();
+});
+
+async function call(method: string, url: string, token?: string, payload?: unknown) {
+  const res = await server.inject({
+    method: method as 'GET', url, payload: payload as object,
+    headers: token ? { authorization: `Bearer ${token}` } : {},
+  });
+  return { status: res.statusCode, body: res.body ? (JSON.parse(res.body) as any) : null };
+}
+
+async function signup(name: string) {
+  const r = await call('POST', '/api/v1/auth/register', undefined, {
+    name, email: `${name.toLowerCase()}@example.com`, password: 'password123',
+  });
+  expect(r.status).toBe(201);
+  const token = r.body.token as string;
+  const spaces = (await call('GET', '/api/v1/spaces', token)).body.spaces as any[];
+  return { token, personal: spaces[0].id as string };
+}
+
+describe('auth', () => {
+  it('registers, logs in, rejects bad credentials and duplicate email', async () => {
+    await signup('Ani');
+    expect((await call('POST', '/api/v1/auth/register', undefined, { name: 'Ani', email: 'ani@example.com', password: 'password123' })).status).toBe(409);
+    expect((await call('POST', '/api/v1/auth/login', undefined, { email: 'ani@example.com', password: 'salah-salah' })).status).toBe(401);
+    expect((await call('POST', '/api/v1/auth/login', undefined, { email: 'ani@example.com', password: 'password123' })).status).toBe(200);
+    expect((await call('GET', '/api/v1/me')).status).toBe(401);
+  });
+  it('validates input', async () => {
+    const r = await call('POST', '/api/v1/auth/register', undefined, { name: 'A', email: 'x', password: '1' });
+    expect(r.status).toBe(400);
+  });
+});
+
+describe('spaces & authorization', () => {
+  it('isolates personal spaces and lets family members share one', async () => {
+    const ani = await signup('Ani');
+    const budi = await signup('Budi');
+    expect((await call('GET', `/api/v1/spaces/${ani.personal}/wallets`, budi.token)).status).toBe(403);
+
+    const created = await call('POST', '/api/v1/spaces', ani.token, { name: 'Keluarga Ani' });
+    const familyId = created.body.space.id as string;
+    const code = created.body.space.inviteCode as string;
+    expect((await call('POST', '/api/v1/spaces/join', budi.token, { inviteCode: 'NOPE' })).status).toBe(404);
+    expect((await call('POST', '/api/v1/spaces/join', budi.token, { inviteCode: code.toLowerCase() })).status).toBe(200);
+    expect((await call('POST', '/api/v1/spaces/join', budi.token, { inviteCode: code })).status).toBe(409);
+
+    const detail = await call('GET', `/api/v1/spaces/${familyId}`, budi.token);
+    expect(detail.body.members).toHaveLength(2);
+    expect((await call('GET', `/api/v1/spaces/${familyId}/wallets`, budi.token)).status).toBe(200);
+    // a personal space cannot be joined via its code
+    const personal = (await call('GET', `/api/v1/spaces/${ani.personal}`, ani.token)).body.space;
+    expect((await call('POST', '/api/v1/spaces/join', budi.token, { inviteCode: personal.inviteCode })).status).toBe(403);
+
+    // only the owner can remove others; members can leave
+    const budiId = detail.body.members.find((m: any) => m.name === 'Budi').userId;
+    expect((await call('DELETE', `/api/v1/spaces/${familyId}/members/${budiId}`, ani.token)).status).toBe(204);
+    expect((await call('GET', `/api/v1/spaces/${familyId}/wallets`, budi.token)).status).toBe(403);
+  });
+});
+
+describe('money flow', () => {
+  it('tracks wallet balances, budgets and reports across family members', async () => {
+    const ani = await signup('Ani');
+    const budi = await signup('Budi');
+    const fam = (await call('POST', '/api/v1/spaces', ani.token, { name: 'Keluarga' })).body.space;
+    await call('POST', '/api/v1/spaces/join', budi.token, { inviteCode: fam.inviteCode });
+    const base = `/api/v1/spaces/${fam.id}`;
+
+    const wallets = (await call('GET', `${base}/wallets`, ani.token)).body.wallets as any[];
+    const cash = wallets[0];
+    const bank = (await call('POST', `${base}/wallets`, ani.token, { name: 'BCA', type: 'bank', initialBalance: 1_000_000 })).body.wallet;
+    const cats = (await call('GET', `${base}/categories`, ani.token)).body.categories as any[];
+    const food = cats.find((c) => c.name === 'Makan & Minum');
+    const salary = cats.find((c) => c.name === 'Gaji');
+
+    const tx = (token: string, body: object) => call('POST', `${base}/transactions`, token, body);
+    expect((await tx(ani.token, { type: 'income', amount: 5_000_000, walletId: bank.id, categoryId: salary.id, date: '2026-12-01' })).status).toBe(201);
+    expect((await tx(ani.token, { type: 'expense', amount: 200_000, walletId: bank.id, categoryId: food.id, date: '2026-12-02' })).status).toBe(201);
+    expect((await tx(budi.token, { type: 'expense', amount: 150_000, walletId: cash.id, categoryId: food.id, date: '2026-12-03' })).status).toBe(201);
+    expect((await tx(ani.token, { type: 'transfer', amount: 100_000, walletId: bank.id, toWalletId: cash.id, date: '2026-12-04' })).status).toBe(201);
+
+    // validation
+    expect((await tx(ani.token, { type: 'expense', amount: 1000, walletId: bank.id, categoryId: salary.id, date: '2026-12-04' })).status).toBe(400);
+    expect((await tx(ani.token, { type: 'expense', amount: 0, walletId: bank.id, categoryId: food.id, date: '2026-12-04' })).status).toBe(400);
+    expect((await tx(ani.token, { type: 'transfer', amount: 5, walletId: bank.id, toWalletId: bank.id, date: '2026-12-04' })).status).toBe(400);
+    expect((await tx(ani.token, { type: 'expense', amount: 5, walletId: bank.id, categoryId: food.id, date: 'kemarin' })).status).toBe(400);
+
+    const after = (await call('GET', `${base}/wallets`, ani.token)).body.wallets as any[];
+    expect(after.find((w) => w.id === bank.id).balance).toBe(1_000_000 + 5_000_000 - 200_000 - 100_000);
+    expect(after.find((w) => w.id === cash.id).balance).toBe(-150_000 + 100_000);
+    expect((await call('DELETE', `${base}/wallets/${bank.id}`, ani.token)).status).toBe(409);
+
+    // budget
+    expect((await call('PUT', `${base}/budgets`, ani.token, { categoryId: food.id, amount: 300_000 })).status).toBe(200);
+    await call('PUT', `${base}/budgets`, ani.token, { categoryId: food.id, amount: 400_000 }); // replaces
+    expect((await call('PUT', `${base}/budgets`, ani.token, { categoryId: salary.id, amount: 1 })).status).toBe(400);
+    const budgets = (await call('GET', `${base}/budgets?month=2026-12`, budi.token)).body;
+    expect(budgets.items).toHaveLength(1);
+    expect(budgets.items[0]).toMatchObject({ amount: 400_000, spent: 350_000, level: 'warning' });
+
+    // report
+    const rep = (await call('GET', `${base}/reports/monthly?month=2026-12`, ani.token)).body;
+    expect(rep).toMatchObject({ income: 5_000_000, expense: 350_000, net: 4_650_000 });
+    expect(rep.expenseByCategory[0]).toMatchObject({ name: 'Makan & Minum', amount: 350_000 });
+    expect(rep.byMember.map((m: any) => [m.name, m.expense])).toEqual([['Ani', 200_000], ['Budi', 150_000]]);
+    expect(rep.daily).toHaveLength(31);
+
+    // list is enriched; delete works
+    const list = (await call('GET', `${base}/transactions?month=2026-12`, ani.token)).body.transactions as any[];
+    expect(list).toHaveLength(4);
+    expect(list[0]).toMatchObject({ type: 'transfer', walletName: 'BCA', toWalletName: 'Tunai', createdByName: 'Ani' });
+    expect((await call('DELETE', `${base}/transactions/${list[0].id}`, ani.token)).status).toBe(204);
+
+    const dash = (await call('GET', `${base}/dashboard?month=2026-12`, ani.token)).body;
+    expect(dash).toMatchObject({ totalBalance: 1_000_000 + 5_000_000 - 350_000, income: 5_000_000, expense: 350_000, memberCount: 2 });
+  });
+});
+
+describe('goals', () => {
+  it('creates and funds a goal', async () => {
+    const { token, personal } = await signup('Ani');
+    const g = (await call('POST', `/api/v1/spaces/${personal}/goals`, token, { name: 'Dana Darurat', targetAmount: 10_000_000 })).body.goal;
+    const r = await call('POST', `/api/v1/spaces/${personal}/goals/${g.id}/contribute`, token, { amount: 2_500_000 });
+    expect(r.body.goal.savedAmount).toBe(2_500_000);
+    expect((await call('POST', `/api/v1/spaces/${personal}/goals`, token, { name: '', targetAmount: 1 })).status).toBe(400);
+  });
+});
+
+describe('investments', () => {
+  it('buys, averages, sells and values holdings with market quotes', async () => {
+    const { token, personal } = await signup('Ani');
+    const base = `/api/v1/spaces/${personal}`;
+    const gold = (await call('POST', `${base}/holdings`, token, { kind: 'gold', quantity: 10, price: 2_000_000, date: '2026-12-01' })).body.holding;
+    const same = (await call('POST', `${base}/holdings`, token, { kind: 'gold', quantity: 10, price: 2_200_000, date: '2026-12-02' })).body.holding;
+    expect(same.id).toBe(gold.id);
+    expect(same).toMatchObject({ quantity: 20, avgCost: 2_100_000 });
+
+    await call('POST', `${base}/holdings`, token, { kind: 'stock', symbol: 'bbca', name: 'BCA', quantity: 100, price: 9000, date: '2026-12-01' });
+    const fund = (await call('POST', `${base}/holdings`, token, { kind: 'mutual_fund', symbol: 'SCHRODER', name: 'Schroder Dana Prestasi', quantity: 1000, price: 1500, date: '2026-12-01' })).body.holding;
+    expect((await call('PUT', `${base}/holdings/${fund.id}/price`, token, { price: 1650 })).body.holding.manualPrice).toBe(1650);
+    expect((await call('PUT', `${base}/holdings/${gold.id}/price`, token, { price: 1650 })).status).toBe(409);
+
+    expect((await call('POST', `${base}/holdings/${gold.id}/trades`, token, { side: 'sell', quantity: 25, price: 2_300_000, date: '2026-12-03' })).status).toBe(400);
+    expect((await call('POST', `${base}/holdings/${gold.id}/trades`, token, { side: 'sell', quantity: 5, price: 2_300_000, date: '2026-12-03' })).body.holding.quantity).toBe(15);
+    expect((await call('POST', `${base}/holdings/${gold.id}/trades`, token, { side: 'buy', quantity: 1, price: 2_300_000, date: '2026-12-03' })).body.holding.quantity).toBe(16);
+
+    const pf = (await call('GET', `${base}/portfolio`, token)).body;
+    expect(pf.holdings).toHaveLength(3);
+    const stock = pf.holdings.find((h: any) => h.kind === 'stock');
+    expect(stock).toMatchObject({ symbol: 'BBCA', priceSource: 'simulated' });
+    expect(pf.holdings.find((h: any) => h.kind === 'mutual_fund')).toMatchObject({ value: 1_650_000, priceSource: 'manual', pnl: 150_000 });
+    expect(pf.totalValue).toBe(pf.holdings.reduce((s: number, h: any) => s + h.value, 0));
+
+    const detail = (await call('GET', `${base}/holdings/${gold.id}`, token)).body;
+    expect(detail.trades).toHaveLength(4);
+    expect((await call('DELETE', `${base}/holdings/${gold.id}`, token)).status).toBe(204);
+  });
+
+  it('serves market overview', async () => {
+    const r = await call('GET', '/api/v1/market/overview');
+    expect(r.body.gold).toMatchObject({ symbol: 'GOLD', source: 'simulated' });
+    expect(r.body.stocks.length).toBeGreaterThan(3);
+  });
+});

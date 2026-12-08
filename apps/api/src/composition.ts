@@ -1,0 +1,32 @@
+import { createApplication, type Application, type Deps } from '@catetin/core';
+import type { Config } from './config.js';
+import { openDatabase } from './infrastructure/sqlite/database.js';
+import { sqliteRepositories } from './infrastructure/sqlite/repositories.js';
+import { hmacTokens, scryptHasher, uuidGenerator } from './infrastructure/security/crypto.js';
+import { CachedMarketProvider, SimulatedMarketProvider, YahooMarketProvider } from './infrastructure/market/providers.js';
+
+export interface Container {
+  app: Application;
+  tokens: Deps['tokens'];
+  close(): void;
+}
+
+/** Composition root: the only place that wires concrete adapters to ports. */
+export function buildContainer(config: Config, overrides: Partial<Deps> = {}): Container {
+  const db = openDatabase(config.databaseFile);
+  const simulated = new SimulatedMarketProvider();
+  const market = new CachedMarketProvider(
+    config.marketProvider === 'simulated' ? simulated : new YahooMarketProvider(),
+    config.marketProvider === 'yahoo' && config.marketFallback === 'simulated' ? simulated : null,
+  );
+  const deps: Deps = {
+    ...sqliteRepositories(db),
+    hasher: scryptHasher,
+    tokens: hmacTokens(config.jwtSecret),
+    ids: uuidGenerator,
+    clock: { now: () => new Date() },
+    market,
+    ...overrides,
+  };
+  return { app: createApplication(deps), tokens: deps.tokens, close: () => db.close() };
+}
