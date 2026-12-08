@@ -55,6 +55,13 @@ const MIGRATIONS: string[] = [
     side TEXT NOT NULL, quantity REAL NOT NULL, price INTEGER NOT NULL, date TEXT NOT NULL, created_by TEXT NOT NULL
   );
   `,
+  `
+  CREATE TABLE debts (
+    id TEXT PRIMARY KEY, space_id TEXT NOT NULL REFERENCES spaces(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL, person TEXT NOT NULL, amount INTEGER NOT NULL, paid_amount INTEGER NOT NULL,
+    due_date TEXT, note TEXT NOT NULL, created_by TEXT NOT NULL, created_at TEXT NOT NULL
+  );
+  `,
 ];
 
 /** Opens the database and applies pending migrations (tracked in `PRAGMA user_version`). */

@@ -9,7 +9,9 @@ mkdirSync(shotDir, { recursive: true });
 /** Full-page screenshot saved under e2e/screenshots. */
 export async function shot(page: Page, name: string) {
   await page.waitForLoadState('networkidle');
-  await page.screenshot({ path: resolve(shotDir, `${name}.png`), fullPage: true });
+  // Open sheets are fixed to the viewport, so capture just the viewport then.
+  const dialogOpen = await page.getByRole('dialog').isVisible();
+  await page.screenshot({ path: resolve(shotDir, `${name}.png`), fullPage: !dialogOpen });
 }
 
 let counter = 0;
@@ -26,11 +28,17 @@ export async function register(page: Page, name: string, password = 'rahasia123'
   return { email, password };
 }
 
+/** Opens the capture chooser and picks "Catat manual". */
+export async function openManual(page: Page) {
+  await page.getByRole('button', { name: 'Catat transaksi' }).first().click();
+  await page.getByRole('dialog', { name: 'Mau catat pakai apa?' }).getByRole('button', { name: 'Catat manual' }).click();
+}
+
 export async function addTransaction(
   page: Page,
   o: { type?: 'Pengeluaran' | 'Pemasukan' | 'Transfer'; amount: string; category?: string; wallet?: string; toWallet?: string; note?: string; date?: string },
 ) {
-  await page.getByRole('button', { name: 'Catat transaksi' }).first().click();
+  await openManual(page);
   const dialog = page.getByRole('dialog', { name: 'Catat transaksi' });
   if (o.type) await dialog.getByRole('tab', { name: o.type }).click();
   await dialog.getByLabel('Nominal').fill(o.amount);

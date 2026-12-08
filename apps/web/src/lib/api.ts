@@ -1,5 +1,5 @@
 import type {
-  BudgetStatus, Category, Goal, HoldingTrade, HoldingView, MemberView, Portfolio, PublicUser, Quote,
+  BudgetStatus, Category, Debt, DebtKind, Goal, HoldingTrade, HoldingView, MemberView, Portfolio, PublicUser, Quote,
   Space, TransactionType, TransactionView, WalletType, WalletView,
 } from '@catetin/core';
 
@@ -56,6 +56,7 @@ export interface Dashboard {
   goals: Goal[];
   portfolio: { totalValue: number; totalPnl: number; totalPnlPct: number; count: number };
   recent: TransactionView[];
+  streak: number;
 }
 export interface MonthlyReport {
   month: string; income: number; expense: number; net: number;
@@ -67,7 +68,7 @@ export interface CategoryTotal { categoryId: string; name: string; icon: string;
 export interface SpaceListItem extends Space { role: 'owner' | 'member'; memberCount: number }
 export interface NewTransaction {
   type: TransactionType; amount: number; walletId: string; toWalletId?: string | null;
-  categoryId?: string | null; note?: string; date: string;
+  categoryId?: string | null; note?: string; date: string; id?: string;
 }
 export interface MarketOverview { gold: Quote | null; stocks: Array<Quote & { name: string }> }
 
@@ -84,7 +85,7 @@ export const api = {
   space: (id: string) => get<{ space: Space; role: 'owner' | 'member'; members: MemberView[] }>(s(id)),
   removeMember: (id: string, uid: string) => del(`${s(id)}/members/${uid}`),
 
-  dashboard: (id: string, month: string) => get<Dashboard>(`${s(id)}/dashboard?month=${month}`),
+  dashboard: (id: string, month: string, today: string) => get<Dashboard>(`${s(id)}/dashboard?month=${month}&today=${today}`),
   report: (id: string, month: string) => get<MonthlyReport>(`${s(id)}/reports/monthly?month=${month}`),
 
   wallets: (id: string) => get<{ wallets: WalletView[] }>(`${s(id)}/wallets`),
@@ -108,6 +109,11 @@ export const api = {
   createGoal: (id: string, b: { name: string; icon?: string; targetAmount: number; targetDate?: string | null }) => post(`${s(id)}/goals`, b),
   contribute: (id: string, gid: string, amount: number) => post(`${s(id)}/goals/${gid}/contribute`, { amount }),
   deleteGoal: (id: string, gid: string) => del(`${s(id)}/goals/${gid}`),
+
+  debts: (id: string) => get<{ items: Debt[]; totalHutang: number; totalPiutang: number }>(`${s(id)}/debts`),
+  createDebt: (id: string, b: { kind: DebtKind; person: string; amount: number; dueDate?: string | null; note?: string }) => post(`${s(id)}/debts`, b),
+  payDebt: (id: string, did: string, amount: number) => post(`${s(id)}/debts/${did}/pay`, { amount }),
+  deleteDebt: (id: string, did: string) => del(`${s(id)}/debts/${did}`),
 
   portfolio: (id: string) => get<Portfolio>(`${s(id)}/portfolio`),
   buyAsset: (id: string, b: { kind: string; symbol?: string; name?: string; quantity: number; price: number; date: string }) => post(`${s(id)}/holdings`, b),

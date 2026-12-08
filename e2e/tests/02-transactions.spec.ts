@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { addTransaction, register, shot } from './helpers';
+import { addTransaction, openManual, register, shot } from './helpers';
 
 test('catat pemasukan, pengeluaran, transfer; saldo dompet dan beranda ikut berubah', async ({ page }) => {
   await register(page, 'Rani');
@@ -20,7 +20,7 @@ test('catat pemasukan, pengeluaran, transfer; saldo dompet dan beranda ikut beru
 
   // transactions
   await page.goto('/');
-  await page.getByRole('button', { name: 'Catat transaksi' }).first().click();
+  await openManual(page);
   await expect(page.getByRole('dialog', { name: 'Catat transaksi' })).toBeVisible();
   await shot(page, '07-catat-transaksi');
   await page.keyboard.press('Escape');
@@ -50,7 +50,7 @@ test('catat pemasukan, pengeluaran, transfer; saldo dompet dan beranda ikut beru
 
 test('simpan dinonaktifkan sampai data lengkap; dompet bertransaksi tidak bisa dihapus', async ({ page }) => {
   await register(page, 'Tono');
-  await page.getByRole('button', { name: 'Catat transaksi' }).first().click();
+  await openManual(page);
   const dlg = page.getByRole('dialog', { name: 'Catat transaksi' });
   await expect(dlg.getByRole('button', { name: 'Simpan' })).toBeDisabled();
   await dlg.getByLabel('Nominal').fill('10000');

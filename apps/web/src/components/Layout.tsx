@@ -1,7 +1,14 @@
-import { BarChart3, Home, PieChart, Plus, TrendingUp, UserRound, Wallet, Target, LineChart, Users, ReceiptText } from 'lucide-react';
-import { createContext, useContext, useState } from 'react';
-import { NavLink, Outlet, Link } from 'react-router-dom';
+import { BarChart3, Home, PieChart, Plus, TrendingUp, UserRound, Wallet, Target, LineChart, Users, ReceiptText, HandCoins } from 'lucide-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { createContext, useContext, useEffect, useState } from 'react';
+import { NavLink, Outlet, Link, useNavigate } from 'react-router-dom';
+import type { QuickEntry } from '@catetin/core';
 import { AddTransactionSheet } from '../features/transactions/AddTransactionSheet';
+import { CaptureChooser, OfflineNotice, type CaptureMode } from '../features/transactions/CaptureChooser';
+import { QuickEntrySheet } from '../features/transactions/QuickEntrySheet';
+import { SplitBillSheet } from '../features/transactions/SplitBillSheet';
+import { api } from '../lib/api';
+import { flushQueue, useConnectivity } from '../lib/offline';
 import { useSession } from '../lib/session';
 import { cx } from './ui';
 
@@ -25,14 +32,31 @@ const side = [
   { to: '/pasar', label: 'Pasar', icon: LineChart },
   { to: '/dompet', label: 'Dompet', icon: Wallet },
   { to: '/tujuan', label: 'Tujuan', icon: Target },
+  { to: '/hutang', label: 'Hutang piutang', icon: HandCoins },
   { to: '/space', label: 'Space', icon: Users },
 ];
 
 export function Layout() {
   const { user, spaces, space, setSpaceId } = useSession();
-  const [adding, setAdding] = useState(false);
+  type Step = 'choose' | CaptureMode | null;
+  const [step, setStep] = useState<Step>(null);
+  const [prefill, setPrefill] = useState<QuickEntry | null>(null);
+  const nav = useNavigate();
+  const qc = useQueryClient();
+  const { online, pending } = useConnectivity();
+  // Keep what the entry form needs in cache so recording keeps working offline.
+  useQuery({ queryKey: ['wallets', space.id], queryFn: () => api.wallets(space.id) });
+  useQuery({ queryKey: ['categories', space.id], queryFn: () => api.categories(space.id) });
+  const close = () => { setStep(null); setPrefill(null); };
+
+  // Send entries saved while offline as soon as we're back online (and once at startup).
+  useEffect(() => {
+    if (!online || pending === 0) return;
+    void flushQueue().then((n) => { if (n > 0) void qc.invalidateQueries(); });
+  }, [online, pending, qc]);
+
   return (
-    <AddCtx.Provider value={() => setAdding(true)}>
+    <AddCtx.Provider value={() => setStep('choose')}>
       <div className="mx-auto flex min-h-dvh max-w-6xl">
         <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-1 border-r border-line px-4 py-6 md:flex">
           <Link to="/" className="mb-5 flex items-center gap-2 px-2 text-xl font-extrabold text-brand-800">
@@ -45,7 +69,7 @@ export function Layout() {
               </NavLink>
             ))}
           </nav>
-          <button onClick={() => setAdding(true)} className="mt-4 flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand-700 font-semibold text-white hover:bg-brand-800">
+          <button onClick={() => setStep('choose')} className="mt-4 flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand-700 font-semibold text-white hover:bg-brand-800">
             <Plus size={18} aria-hidden /> Catat transaksi
           </button>
         </aside>
@@ -70,7 +94,10 @@ export function Layout() {
             </Link>
           </header>
           <main className="flex-1 px-4 pb-28 pt-2 md:px-8 md:pb-10">
-            <div className="mx-auto max-w-3xl"><Outlet /></div>
+            <div className="mx-auto max-w-3xl">
+              <div className="mb-3 empty:hidden"><OfflineNotice compact /></div>
+              <Outlet />
+            </div>
           </main>
         </div>
       </div>
@@ -85,14 +112,23 @@ export function Layout() {
             </li>
           ) : (
             <li key={i} className="flex justify-center">
-              <button aria-label="Catat transaksi" onClick={() => setAdding(true)} className="-mt-5 grid size-14 place-items-center rounded-full bg-brand-700 text-white shadow-lg shadow-brand-700/30 ring-4 ring-white hover:bg-brand-800">
+              <button aria-label="Catat transaksi" onClick={() => setStep('choose')} className="-mt-5 grid size-14 place-items-center rounded-full bg-brand-700 text-white shadow-lg shadow-brand-700/30 ring-4 ring-white hover:bg-brand-800">
                 <Plus size={26} aria-hidden />
               </button>
             </li>
           ))}
         </ul>
       </nav>
-      <AddTransactionSheet open={adding} onClose={() => setAdding(false)} />
+      <CaptureChooser
+        open={step === 'choose'} onClose={close}
+        onPick={(m) => { if (m === 'debt') { close(); nav('/hutang'); } else setStep(m); }}
+      />
+      <QuickEntrySheet
+        open={step === 'type' || step === 'voice'} voice={step === 'voice'} onClose={close}
+        onParsed={(e) => { setPrefill(e); setStep('manual'); }}
+      />
+      <SplitBillSheet open={step === 'split'} onClose={close} />
+      <AddTransactionSheet open={step === 'manual'} onClose={close} initial={prefill} />
     </AddCtx.Provider>
   );
 }

@@ -51,3 +51,27 @@ describe('dates & money', () => {
     expect(formatRupiah(1500000)).toBe('Rp 1.500.000');
   });
 });
+
+import { parseAmount, parseQuickEntry, streakDays } from './quickEntry.js';
+
+describe('quick entry parser', () => {
+  const cats = [
+    { id: 'food', spaceId: 's', name: 'Makan & Minum', type: 'expense', icon: '' },
+    { id: 'trans', spaceId: 's', name: 'Transportasi', type: 'expense', icon: '' },
+    { id: 'sal', spaceId: 's', name: 'Gaji', type: 'income', icon: '' },
+  ] as Category[];
+  it.each([
+    ['25rb', 25000], ['2,5jt', 2_500_000], ['1.500.000', 1_500_000], ['kopi 18k', 18000], ['beli 2 porsi', 0], ['gaji 5 juta', 5_000_000],
+  ])('parses amount %s', (t, n) => expect(parseAmount(t)).toBe(n));
+  it('detects type and category', () => {
+    expect(parseQuickEntry('makan siang gofood 45rb', cats)).toMatchObject({ type: 'expense', amount: 45000, categoryId: 'food' });
+    expect(parseQuickEntry('bensin 50.000', cats)).toMatchObject({ categoryId: 'trans', amount: 50000 });
+    expect(parseQuickEntry('Gaji desember 8jt', cats)).toMatchObject({ type: 'income', categoryId: 'sal', amount: 8_000_000 });
+    expect(parseQuickEntry('sesuatu 10rb', cats).categoryId).toBeNull();
+  });
+  it('computes streaks', () => {
+    expect(streakDays(['2026-12-07', '2026-12-08', '2026-12-05'], '2026-12-08')).toBe(2);
+    expect(streakDays(['2026-12-07'], '2026-12-08')).toBe(1);
+    expect(streakDays(['2026-12-05'], '2026-12-08')).toBe(0);
+  });
+});

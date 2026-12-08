@@ -1,5 +1,5 @@
 import type {
-  AssetKind, Budget, Category, Goal, Holding, HoldingTrade, Member, MemberView, Quote, Space,
+  AssetKind, Budget, Category, Debt, Goal, Holding, HoldingTrade, Member, MemberView, Quote, Space,
   Transaction, TransactionType, User, Wallet,
 } from '../domain/entities.js';
 
@@ -71,6 +71,14 @@ export interface HoldingRepository {
   listTrades(holdingId: string): Promise<HoldingTrade[]>;
 }
 
+export interface DebtRepository {
+  create(x: Debt): Promise<void>;
+  findById(id: string): Promise<Debt | null>;
+  listBySpace(spaceId: string): Promise<Debt[]>;
+  update(x: Debt): Promise<void>;
+  delete(id: string): Promise<void>;
+}
+
 /* ---------- Service ports ---------- */
 export interface PasswordHasher {
   hash(plain: string): Promise<string>;
@@ -102,6 +110,7 @@ export interface Deps {
   budgets: BudgetRepository;
   goals: GoalRepository;
   holdings: HoldingRepository;
+  debts: DebtRepository;
   hasher: PasswordHasher;
   tokens: TokenService;
   ids: IdGenerator;

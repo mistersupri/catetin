@@ -1,12 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
-import type { TransactionType } from '@catetin/core';
+import { useEffect, useRef, useState } from 'react';
+import type { QuickEntry, TransactionType } from '@catetin/core';
 import { Button, ErrorNote, Field, Input, MoneyInput, Segmented, Select, Sheet, cx } from '../../components/ui';
 import { api } from '../../lib/api';
 import { todayStr } from '../../lib/format';
+import { enqueueTransaction, isNetworkError } from '../../lib/offline';
 import { useSession } from '../../lib/session';
 
-export function AddTransactionSheet({ open, onClose }: { open: boolean; onClose(): void }) {
+export function AddTransactionSheet({ open, onClose, initial }: { open: boolean; onClose(): void; initial?: QuickEntry | null }) {
   const { space } = useSession();
   const qc = useQueryClient();
   const wallets = useQuery({ queryKey: ['wallets', space.id], queryFn: () => api.wallets(space.id), enabled: open });
@@ -24,16 +25,34 @@ export function AddTransactionSheet({ open, onClose }: { open: boolean; onClose(
   useEffect(() => {
     if (!walletId && ws[0]) setWalletId(ws[0].id);
   }, [ws, walletId]);
-  useEffect(() => setCategoryId(''), [type]);
+  // Wallets belong to a space: forget the selection when switching spaces.
+  useEffect(() => { setWalletId(''); setToWalletId(''); setCategoryId(''); }, [space.id]);
+  const idRef = useRef(crypto.randomUUID());
+  useEffect(() => {
+    if (open && initial) {
+      setType(initial.type); setAmount(initial.amount); setCategoryId(initial.categoryId ?? ''); setNote(initial.note);
+    }
+  }, [open, initial]);
 
   const cats = (categories.data?.categories ?? []).filter((c) => c.type === type);
   const save = useMutation({
-    mutationFn: () => api.createTransaction(space.id, {
-      type, amount, walletId, toWalletId: type === 'transfer' ? toWalletId : null,
-      categoryId: type === 'transfer' ? null : categoryId, note, date,
-    }),
+    networkMode: 'always', // must run offline so the entry can be queued
+    mutationFn: async () => {
+      const tx = {
+        id: idRef.current, type, amount, walletId, toWalletId: type === 'transfer' ? toWalletId : null,
+        categoryId: type === 'transfer' ? null : categoryId, note, date,
+      };
+      try {
+        await api.createTransaction(space.id, tx);
+      } catch (e) {
+        // Offline: keep it on this device and send it automatically later.
+        if (!isNetworkError(e)) throw e;
+        enqueueTransaction(space.id, tx);
+      }
+    },
     onSuccess: async () => {
-      await qc.invalidateQueries();
+      idRef.current = crypto.randomUUID();
+      void qc.invalidateQueries(); // don't await: paused (offline) refetches never settle
       setType('expense'); setAmount(0); setNote(''); setCategoryId(''); setToWalletId(''); setDate(todayStr());
       onClose();
     },
@@ -44,7 +63,7 @@ export function AddTransactionSheet({ open, onClose }: { open: boolean; onClose(
     <Sheet open={open} onClose={onClose} title="Catat transaksi">
       <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (ready) save.mutate(); }}>
         <Segmented<TransactionType>
-          label="Jenis transaksi" value={type} onChange={setType}
+          label="Jenis transaksi" value={type} onChange={(t) => { setType(t); setCategoryId(''); }}
           options={[{ value: 'expense', label: 'Pengeluaran' }, { value: 'income', label: 'Pemasukan' }, { value: 'transfer', label: 'Transfer' }]}
         />
         <Field label="Nominal">{(id) => <MoneyInput id={id} large autoFocus value={amount} onChange={setAmount} />}</Field>

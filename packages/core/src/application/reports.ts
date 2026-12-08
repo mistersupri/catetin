@@ -1,3 +1,4 @@
+import { streakDays } from '../domain/quickEntry.js';
 import { monthRange, daysInMonth } from '../domain/dates.js';
 import { pct } from '../domain/money.js';
 import type { Transaction } from '../domain/entities.js';
@@ -61,7 +62,7 @@ export function reportUseCases(d: Deps) {
     },
 
     /** One call powering the dashboard. */
-    async dashboard(userId: string, spaceId: string, month: string) {
+    async dashboard(userId: string, spaceId: string, month: string, today?: string) {
       const { space, member } = await requireMember(d, spaceId, userId);
       const { from, to } = monthRange(month);
       const [wallets, deltas, monthTxs, budgets, goals, portfolio, recent, members] = await Promise.all([
@@ -75,6 +76,9 @@ export function reportUseCases(d: Deps) {
         d.spaces.listMembers(spaceId),
       ]);
       const real = monthTxs.filter((t) => t.type !== 'transfer');
+      const todayStr = today ?? d.clock.now().toISOString().slice(0, 10);
+      const since = new Date(Date.parse(`${todayStr}T00:00:00Z`) - 400 * 86_400_000).toISOString().slice(0, 10);
+      const mine = (await d.transactions.list(spaceId, { from: since })).filter((t) => t.createdBy === userId);
       const totalBalance = wallets.reduce((s, w) => s + w.initialBalance + (deltas[w.id] ?? 0), 0);
       const budgetTotal = budgets.reduce((s, b) => s + b.amount, 0);
       const budgetSpent = budgets.reduce((s, b) => s + b.spent, 0);
@@ -90,6 +94,7 @@ export function reportUseCases(d: Deps) {
           count: portfolio.holdings.length },
         recent: await enrichTransactions(d, spaceId, recent),
         netWorth: totalBalance + portfolio.totalValue,
+        streak: streakDays(mine.map((t) => t.date), todayStr),
       };
     },
   };

@@ -9,3 +9,4 @@ export * from './application/ports.js';
 export { createApplication, type Application } from './application/index.js';
 export type { TransactionView, RecordTransactionInput } from './application/transactions.js';
 export type { OpenPositionInput } from './application/portfolio.js';
+export * from './domain/quickEntry.js';

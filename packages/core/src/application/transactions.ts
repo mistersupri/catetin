@@ -13,6 +13,8 @@ export interface RecordTransactionInput {
   categoryId?: string | null;
   note?: string;
   date: string;
+  /** Client-generated id; makes retries (e.g. offline queue) idempotent. */
+  id?: string;
 }
 
 export interface TransactionView extends Transaction {
@@ -45,6 +47,11 @@ export function transactionUseCases(d: Deps) {
   return {
     async record(userId: string, spaceId: string, input: RecordTransactionInput): Promise<Transaction> {
       await requireMember(d, spaceId, userId);
+      if (input.id) {
+        const existing = await d.transactions.findById(input.id);
+        if (existing && existing.spaceId === spaceId && existing.createdBy === userId) return existing;
+        if (existing) throw validation('ID transaksi sudah dipakai');
+      }
       assertPositiveInt(input.amount);
       assertDate(input.date);
 
@@ -66,7 +73,7 @@ export function transactionUseCases(d: Deps) {
       }
 
       const tx: Transaction = {
-        id: d.ids.next(), spaceId, type: input.type, amount: input.amount, walletId: wallet.id,
+        id: input.id ?? d.ids.next(), spaceId, type: input.type, amount: input.amount, walletId: wallet.id,
         toWalletId, categoryId, note: (input.note ?? '').trim().slice(0, 200), date: input.date,
         createdBy: userId, createdAt: d.clock.now().toISOString(),
       };

@@ -6,6 +6,7 @@ import { AccountPage } from './pages/Account';
 import { LoginPage, RegisterPage } from './pages/Auth';
 import { BudgetsPage } from './pages/Budgets';
 import { DashboardPage } from './pages/Dashboard';
+import { DebtsPage } from './pages/Debts';
 import { GoalsPage } from './pages/Goals';
 import { HoldingDetailPage, InvestmentsPage, MarketPage } from './pages/Investments';
 import { ReportsPage } from './pages/Reports';
@@ -34,6 +35,7 @@ export function App() {
         <Route path="pasar" element={<MarketPage />} />
         <Route path="dompet" element={<WalletsPage />} />
         <Route path="tujuan" element={<GoalsPage />} />
+        <Route path="hutang" element={<DebtsPage />} />
         <Route path="space" element={<SpacesPage />} />
         <Route path="akun" element={<AccountPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />

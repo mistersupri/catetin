@@ -183,3 +183,35 @@ describe('investments', () => {
     expect(r.body.stocks.length).toBeGreaterThan(3);
   });
 });
+
+describe('debts, idempotent transactions and streak', () => {
+  it('tracks hutang/piutang with partial payments', async () => {
+    const { token, personal } = await signup('Ani');
+    const base = `/api/v1/spaces/${personal}`;
+    const a = (await call('POST', `${base}/debts`, token, { kind: 'piutang', person: 'Andi', amount: 100_000 })).body.debt;
+    await call('POST', `${base}/debts`, token, { kind: 'hutang', person: 'Toko', amount: 50_000 });
+    expect((await call('POST', `${base}/debts/${a.id}/pay`, token, { amount: 150_000 })).status).toBe(409);
+    expect((await call('POST', `${base}/debts/${a.id}/pay`, token, { amount: 40_000 })).body.debt.paidAmount).toBe(40_000);
+    const list = (await call('GET', `${base}/debts`, token)).body;
+    expect(list).toMatchObject({ totalPiutang: 60_000, totalHutang: 50_000 });
+    expect((await call('POST', `${base}/debts`, token, { kind: 'hutang', person: ' ', amount: 5 })).status).toBe(400);
+    expect((await call('DELETE', `${base}/debts/${a.id}`, token)).status).toBe(204);
+  });
+
+  it('is idempotent for client ids and computes the streak', async () => {
+    const { token, personal } = await signup('Ani');
+    const base = `/api/v1/spaces/${personal}`;
+    const wallet = (await call('GET', `${base}/wallets`, token)).body.wallets[0];
+    const cat = (await call('GET', `${base}/categories`, token)).body.categories.find((c: any) => c.type === 'expense');
+    const id = '11111111-1111-4111-8111-111111111111';
+    const body = (date: string, withId = false) => ({ type: 'expense', amount: 1000, walletId: wallet.id, categoryId: cat.id, date, ...(withId ? { id } : {}) });
+    expect((await call('POST', `${base}/transactions`, token, body('2026-12-06', true))).status).toBe(201);
+    expect((await call('POST', `${base}/transactions`, token, body('2026-12-06', true))).status).toBe(201); // retry
+    await call('POST', `${base}/transactions`, token, body('2026-12-07'));
+    expect((await call('GET', `${base}/transactions`, token)).body.transactions).toHaveLength(2);
+    const streak = async (today: string) => (await call('GET', `${base}/dashboard?month=2026-12&today=${today}`, token)).body.streak;
+    expect(await streak('2026-12-07')).toBe(2);
+    expect(await streak('2026-12-08')).toBe(2); // yesterday still counts
+    expect(await streak('2026-12-09')).toBe(0);
+  });
+});

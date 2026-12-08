@@ -5,13 +5,13 @@ import { useAddTransaction } from '../components/Layout';
 import { Button, Card, EmptyState, Money, ProgressBar, Spinner } from '../components/ui';
 import { TransactionRow } from '../features/transactions/TransactionRow';
 import { api } from '../lib/api';
-import { currentMonth, formatRupiah, monthLabel, percent } from '../lib/format';
+import { currentMonth, formatRupiah, monthLabel, percent, todayStr } from '../lib/format';
 import { useSession } from '../lib/session';
 
 export function DashboardPage() {
   const { user, space } = useSession();
   const month = currentMonth();
-  const q = useQuery({ queryKey: ['dashboard', space.id, month], queryFn: () => api.dashboard(space.id, month) });
+  const q = useQuery({ queryKey: ['dashboard', space.id, month], queryFn: () => api.dashboard(space.id, month, todayStr()) });
   const add = useAddTransaction();
   if (q.isLoading || !q.data) return <Spinner />;
   const d = q.data;
@@ -19,9 +19,12 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-4">
-      <div>
-        <p className="text-sm text-muted">Halo, {user.name.split(' ')[0]} 👋</p>
-        <h1 className="text-2xl font-extrabold tracking-tight">{space.name}</h1>
+      <div className="flex items-start justify-between">
+        <div>
+          <p className="text-sm text-muted">Halo, {user.name.split(' ')[0]} 👋</p>
+          <h1 className="text-2xl font-extrabold tracking-tight">{space.name}</h1>
+        </div>
+        <span data-testid="streak" title="Hari berturut-turut kamu mencatat" className="mt-1 rounded-full bg-orange-50 px-3 py-1.5 text-sm font-bold text-orange-700">🔥 {d.streak} hari</span>
       </div>
 
       <section aria-label="Ringkasan kekayaan" className="rounded-3xl bg-gradient-to-br from-brand-700 to-brand-900 p-5 text-white shadow-lg shadow-brand-900/20">

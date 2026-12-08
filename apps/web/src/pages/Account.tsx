@@ -6,6 +6,7 @@ import { useSession } from '../lib/session';
 const links = [
   { to: '/dompet', icon: '👛', label: 'Dompet', hint: 'Rekening, e-wallet, tunai' },
   { to: '/tujuan', icon: '🎯', label: 'Tujuan', hint: 'Target tabungan' },
+  { to: '/hutang', icon: '🤝', label: 'Hutang piutang', hint: 'Pinjaman dan tagihan teman' },
   { to: '/transaksi', icon: '🧾', label: 'Semua transaksi', hint: 'Riwayat lengkap' },
   { to: '/pasar', icon: '📊', label: 'Pasar', hint: 'Harga emas & saham' },
   { to: '/space', icon: '👨‍👩‍👧', label: 'Space & keluarga', hint: 'Anggota dan kode undangan' },

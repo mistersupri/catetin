@@ -1,6 +1,6 @@
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import type {
-  Budget, BudgetRepository, Category, CategoryRepository, Deps, Goal, GoalRepository, Holding,
+  Budget, BudgetRepository, Category, Debt, DebtRepository, CategoryRepository, Deps, Goal, GoalRepository, Holding,
   HoldingRepository, HoldingTrade, Member, MemberView, Space, SpaceRepository, Transaction,
   TransactionFilter, TransactionRepository, User, UserRepository, Wallet, WalletRepository,
 } from '@catetin/core';
@@ -52,9 +52,15 @@ const toTrade = (r: Row): HoldingTrade => ({
   quantity: r.quantity as number, price: r.price as number, date: r.date as string, createdBy: r.created_by as string,
 });
 
+const toDebt = (r: Row): Debt => ({
+  id: r.id as string, spaceId: r.space_id as string, kind: r.kind as Debt['kind'], person: r.person as string,
+  amount: r.amount as number, paidAmount: r.paid_amount as number, dueDate: (r.due_date as string) ?? null,
+  note: r.note as string, createdBy: r.created_by as string, createdAt: r.created_at as string,
+});
+
 export function sqliteRepositories(db: DatabaseSync): Pick<
   Deps,
-  'users' | 'spaces' | 'wallets' | 'categories' | 'transactions' | 'budgets' | 'goals' | 'holdings'
+  'users' | 'spaces' | 'wallets' | 'categories' | 'transactions' | 'budgets' | 'goals' | 'holdings' | 'debts'
 > {
   const users: UserRepository = {
     async create(u) {
@@ -274,5 +280,25 @@ export function sqliteRepositories(db: DatabaseSync): Pick<
     },
   };
 
-  return { users, spaces, wallets, categories, transactions, budgets, goals, holdings };
+  const debts: DebtRepository = {
+    async create(x) {
+      run(db, 'INSERT INTO debts (id,space_id,kind,person,amount,paid_amount,due_date,note,created_by,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)',
+        x.id, x.spaceId, x.kind, x.person, x.amount, x.paidAmount, x.dueDate, x.note, x.createdBy, x.createdAt);
+    },
+    async findById(id) {
+      const r = one(db, 'SELECT * FROM debts WHERE id = ?', id);
+      return r && toDebt(r);
+    },
+    async listBySpace(spaceId) {
+      return all(db, 'SELECT * FROM debts WHERE space_id = ? ORDER BY created_at DESC, rowid DESC', spaceId).map(toDebt);
+    },
+    async update(x) {
+      run(db, 'UPDATE debts SET paid_amount = ? WHERE id = ?', x.paidAmount, x.id);
+    },
+    async delete(id) {
+      run(db, 'DELETE FROM debts WHERE id = ?', id);
+    },
+  };
+
+  return { users, spaces, wallets, categories, transactions, budgets, goals, holdings, debts };
 }

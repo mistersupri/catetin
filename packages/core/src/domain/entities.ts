@@ -151,3 +151,18 @@ export interface Portfolio {
   totalPnl: number;
   totalPnlPct: number;
 }
+
+export type DebtKind = 'hutang' | 'piutang';
+/** `hutang`: money I owe someone. `piutang`: money someone owes me. */
+export interface Debt {
+  id: string;
+  spaceId: string;
+  kind: DebtKind;
+  person: string;
+  amount: number;
+  paidAmount: number;
+  dueDate: string | null;
+  note: string;
+  createdBy: string;
+  createdAt: string;
+}

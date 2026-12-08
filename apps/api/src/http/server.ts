@@ -95,8 +95,8 @@ export function buildServer(c: Container, config: Pick<Config, 'corsOrigin' | 'a
     });
 
     r.get('/api/v1/spaces/:sid/dashboard', async (req) => {
-      const q = z.object({ month: month.default(currentMonth()) }).parse(req.query);
-      return app.reports.dashboard(req.userId, sid.parse(req.params).sid, q.month);
+      const q = z.object({ month: month.default(currentMonth()), today: date.optional() }).parse(req.query);
+      return app.reports.dashboard(req.userId, sid.parse(req.params).sid, q.month, q.today);
     });
     r.get('/api/v1/spaces/:sid/reports/monthly', async (req) => {
       const q = z.object({ month: month.default(currentMonth()) }).parse(req.query);
@@ -134,6 +134,7 @@ export function buildServer(c: Container, config: Pick<Config, 'corsOrigin' | 'a
       const body = z.object({
         type: z.enum(['expense', 'income', 'transfer']), amount: money, walletId: z.string(),
         toWalletId: z.string().nullish(), categoryId: z.string().nullish(), note: z.string().optional(), date,
+        id: z.string().uuid().optional(),
       }).parse(req.body);
       return reply.code(201).send({ transaction: await app.transactions.record(req.userId, sid.parse(req.params).sid, body) });
     });
@@ -172,6 +173,24 @@ export function buildServer(c: Container, config: Pick<Config, 'corsOrigin' | 'a
     r.delete('/api/v1/spaces/:sid/goals/:id', async (req, reply) => {
       const p = sid.extend(id.shape).parse(req.params);
       await app.goals.remove(req.userId, p.sid, p.id);
+      return reply.code(204).send();
+    });
+
+    r.get('/api/v1/spaces/:sid/debts', async (req) => app.debts.list(req.userId, sid.parse(req.params).sid));
+    r.post('/api/v1/spaces/:sid/debts', async (req, reply) => {
+      const body = z.object({
+        kind: z.enum(['hutang', 'piutang']), person: z.string(), amount: money, dueDate: date.nullish(), note: z.string().optional(),
+      }).parse(req.body);
+      return reply.code(201).send({ debt: await app.debts.create(req.userId, sid.parse(req.params).sid, body) });
+    });
+    r.post('/api/v1/spaces/:sid/debts/:id/pay', async (req) => {
+      const p = sid.extend(id.shape).parse(req.params);
+      const body = z.object({ amount: money }).parse(req.body);
+      return { debt: await app.debts.pay(req.userId, p.sid, p.id, body) };
+    });
+    r.delete('/api/v1/spaces/:sid/debts/:id', async (req, reply) => {
+      const p = sid.extend(id.shape).parse(req.params);
+      await app.debts.remove(req.userId, p.sid, p.id);
       return reply.code(204).send();
     });
 
