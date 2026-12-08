@@ -41,9 +41,9 @@ export function WalletsPage() {
               <li key={w.id}>
                 <Card className="flex items-center gap-3" data-testid="wallet-row">
                   <IconTile icon={WALLET_ICON[w.type]!} />
-                  <div className="flex-1"><p className="font-bold">{w.name}</p><p className="text-xs text-muted-foreground">{TYPES[w.type].label}</p></div>
+                  <div className="min-w-0 flex-1"><p className="truncate font-bold">{w.name}</p><p className="text-xs text-muted-foreground">{TYPES[w.type].label}</p></div>
                   <p className="num font-bold">{formatRupiah(w.balance)}</p>
-                  <button aria-label={`Hapus dompet ${w.name}`} onClick={() => remove.mutate(w.id)} className="grid size-9 place-items-center rounded-lg text-muted-foreground hover:hover:bg-destructive/10 hover:text-destructive"><Trash2 size={16} /></button>
+                  <button aria-label={`Hapus dompet ${w.name}`} onClick={() => remove.mutate(w.id)} className="grid size-9 shrink-0 place-items-center rounded-lg text-muted-foreground hover:hover:bg-destructive/10 hover:text-destructive"><Trash2 size={16} /></button>
                 </Card>
               </li>
             ))}

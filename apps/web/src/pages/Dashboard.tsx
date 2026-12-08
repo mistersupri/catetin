@@ -32,7 +32,7 @@ export function DashboardPage() {
       <section aria-label="Pengeluaran bulan ini">
         <div className="flex items-center justify-between text-sm text-muted-foreground">
           <p>Hai {user.name.split(' ')[0]} · pengeluaran {monthLabel(month).split(' ')[0]}</p>
-          <button onClick={privacy.toggle} aria-label={privacy.hidden ? 'Tampilkan nominal' : 'Sembunyikan nominal'} className="grid size-9 place-items-center rounded-full outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/40">
+          <button onClick={privacy.toggle} aria-label={privacy.hidden ? 'Tampilkan nominal' : 'Sembunyikan nominal'} className="grid size-9 shrink-0 place-items-center rounded-full outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/40">
             <privacy.Icon className="size-5" aria-hidden />
           </button>
         </div>

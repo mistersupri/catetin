@@ -47,11 +47,11 @@ export function BudgetsPage() {
                 <Card data-testid="budget-item">
                   <div className="flex items-center gap-3">
                     <IconTile icon={iconByName(i.categoryIcon)} />
-                    <div className="flex-1">
-                      <p className="font-bold">{i.categoryName}</p>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-bold">{i.categoryName}</p>
                       <p className="num text-xs text-muted-foreground">{formatRupiah(i.spent)} / {formatRupiah(i.amount)}</p>
                     </div>
-                    <button aria-label={`Hapus anggaran ${i.categoryName}`} onClick={() => remove.mutate(i.id)} className="grid size-9 place-items-center rounded-lg text-muted-foreground hover:hover:bg-destructive/10 hover:text-destructive"><Trash2 size={16} /></button>
+                    <button aria-label={`Hapus anggaran ${i.categoryName}`} onClick={() => remove.mutate(i.id)} className="grid size-9 shrink-0 place-items-center rounded-lg text-muted-foreground hover:hover:bg-destructive/10 hover:text-destructive"><Trash2 size={16} /></button>
                   </div>
                   <div className="mt-3"><ProgressBar ratio={i.ratio} level={i.level} label={`Anggaran ${i.categoryName}`} /></div>
                   <p className={`mt-1.5 text-xs font-semibold ${i.level === 'over' ? 'text-expense' : i.level === 'warning' ? 'text-warning' : 'text-muted-foreground'}`}>

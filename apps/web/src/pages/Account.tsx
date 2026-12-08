@@ -19,8 +19,8 @@ export function AccountPage() {
     <div className="space-y-4">
       <PageHeader title="Akun" />
       <Card className="flex items-center gap-3">
-        <span className="grid size-14 place-items-center rounded-full bg-secondary text-xl font-extrabold text-secondary-foreground" aria-hidden>{user.name[0]?.toUpperCase()}</span>
-        <div><p className="text-lg font-bold">{user.name}</p><p className="text-sm text-muted-foreground">{user.email}</p></div>
+        <span className="grid size-14 shrink-0 place-items-center rounded-full bg-secondary text-xl font-extrabold text-secondary-foreground" aria-hidden>{user.name[0]?.toUpperCase()}</span>
+        <div className="min-w-0 flex-1"><p className="truncate text-lg font-bold">{user.name}</p><p className="truncate text-sm text-muted-foreground">{user.email}</p></div>
       </Card>
       <Card className="py-1">
         <ul className="divide-y divide-border">
@@ -28,7 +28,7 @@ export function AccountPage() {
             <li key={l.to}>
               <Link to={l.to} className="flex min-h-14 items-center gap-3 py-2">
                 <IconTile icon={l.icon} className="size-10" />
-                <span className="flex-1"><span className="block font-semibold">{l.label}</span><span className="block text-xs text-muted-foreground">{l.hint}</span></span>
+                <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{l.label}</span><span className="block text-xs text-muted-foreground">{l.hint}</span></span>
                 <ChevronRight size={18} className="text-muted-foreground" aria-hidden />
               </Link>
             </li>

@@ -60,10 +60,14 @@ export function SpacesPage() {
           <ul className="divide-y divide-border" aria-label="Anggota space">
             {d.members.map((m) => (
               <li key={m.userId} className="flex items-center gap-3 py-3" data-testid="member-row">
-                <span className="grid size-10 place-items-center rounded-full bg-secondary font-extrabold text-secondary-foreground" aria-hidden>{m.name[0]}</span>
-                <div className="flex-1"><p className="font-semibold">{m.name}{m.userId === user.id && <span className="text-muted-foreground"> (kamu)</span>}</p><p className="text-xs text-muted-foreground">{m.role === 'owner' ? 'Pemilik' : 'Anggota'} · {m.email}</p></div>
+                <span className="grid size-10 shrink-0 place-items-center rounded-full bg-secondary font-extrabold text-secondary-foreground" aria-hidden>{m.name[0]}</span>
+                <div className="min-w-0 flex-1">
+                  <p className="flex gap-1 font-semibold"><span className="truncate">{m.name}</span>{m.userId === user.id && <span className="shrink-0 text-muted-foreground">(kamu)</span>}</p>
+                  <p className="text-xs font-semibold text-secondary-foreground">{m.role === 'owner' ? 'Pemilik' : 'Anggota'}</p>
+                  <p className="truncate text-xs text-muted-foreground">{m.email}</p>
+                </div>
                 {d.space.kind === 'family' && m.role !== 'owner' && (d.role === 'owner' || m.userId === user.id) && (
-                  <Button size="sm" variant="destructive" onClick={() => kick.mutate(m.userId)}>{m.userId === user.id ? 'Keluar' : 'Keluarkan'}</Button>
+                  <Button size="sm" variant="destructive" className="shrink-0" onClick={() => kick.mutate(m.userId)}>{m.userId === user.id ? 'Keluar' : 'Keluarkan'}</Button>
                 )}
               </li>
             ))}
@@ -75,7 +79,7 @@ export function SpacesPage() {
       <Card>
         <h2 className="mb-3 font-bold">Buat space keluarga</h2>
         <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); create.mutate(); }}>
-          <div className="flex-1"><Field label="Nama space">{(id) => <Input id={id} value={name} onChange={(e) => setName(e.target.value)} placeholder="Mis. Keluarga Santoso" />}</Field></div>
+          <div className="min-w-0 flex-1"><Field label="Nama space">{(id) => <Input id={id} value={name} onChange={(e) => setName(e.target.value)} placeholder="Mis. Keluarga Santoso" />}</Field></div>
           <Button type="submit" className="mt-6" disabled={name.trim().length < 2 || create.isPending}>Buat</Button>
         </form>
         <div className="mt-2"><ErrorNote error={create.error} /></div>
@@ -84,7 +88,7 @@ export function SpacesPage() {
       <Card>
         <h2 className="mb-3 font-bold">Gabung space</h2>
         <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); join.mutate(); }}>
-          <div className="flex-1"><Field label="Kode undangan">{(id) => <Input id={id} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="ABCD2345" className="uppercase tracking-widest" />}</Field></div>
+          <div className="min-w-0 flex-1"><Field label="Kode undangan">{(id) => <Input id={id} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="ABCD2345" className="uppercase tracking-widest" />}</Field></div>
           <Button type="submit" className="mt-6" disabled={code.trim().length < 4 || join.isPending}>Gabung</Button>
         </form>
         <div className="mt-2"><ErrorNote error={join.error} /></div>

@@ -49,9 +49,9 @@ export function DebtsPage() {
               <li key={x.id}>
                 <Card data-testid="debt-card">
                   <div className="flex items-center gap-3">
-                    <span className="grid size-11 place-items-center rounded-full bg-secondary font-extrabold text-secondary-foreground" aria-hidden>{x.person[0]?.toUpperCase()}</span>
-                    <div className="flex-1"><p className="font-bold">{x.person}</p><p className="text-xs text-muted-foreground">{[x.note, x.dueDate && `jatuh tempo ${dateLabel(x.dueDate)}`].filter(Boolean).join(' · ') || wording.person}</p></div>
-                    <button aria-label={`Hapus catatan ${x.person}`} onClick={() => remove.mutate(x.id)} className="grid size-9 place-items-center rounded-lg text-muted-foreground hover:hover:bg-destructive/10 hover:text-destructive"><Trash2 size={16} /></button>
+                    <span className="grid size-11 shrink-0 place-items-center rounded-full bg-secondary font-extrabold text-secondary-foreground" aria-hidden>{x.person[0]?.toUpperCase()}</span>
+                    <div className="min-w-0 flex-1"><p className="truncate font-bold">{x.person}</p><p className="text-xs text-muted-foreground">{[x.note, x.dueDate && `jatuh tempo ${dateLabel(x.dueDate)}`].filter(Boolean).join(' · ') || wording.person}</p></div>
+                    <button aria-label={`Hapus catatan ${x.person}`} onClick={() => remove.mutate(x.id)} className="grid size-9 shrink-0 place-items-center rounded-lg text-muted-foreground hover:hover:bg-destructive/10 hover:text-destructive"><Trash2 size={16} /></button>
                   </div>
                   <div className="mt-3 flex justify-between text-sm"><span className="num font-bold">{left === 0 ? 'Lunas' : `Sisa ${formatRupiah(left)}`}</span><span className="num text-muted-foreground">dari {formatRupiah(x.amount)}</span></div>
                   <div className="my-2"><ProgressBar ratio={x.paidAmount / x.amount} label={`Pelunasan ${x.person}`} /></div>

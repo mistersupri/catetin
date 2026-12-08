@@ -20,7 +20,7 @@ export function TransactionRow({ tx, onDelete }: { tx: TransactionView; onDelete
         </p>
       </div>
       {onDelete && (
-        <button aria-label={`Hapus transaksi ${title}`} onClick={onDelete} className="grid size-9 place-items-center rounded-lg text-muted-foreground hover:hover:bg-destructive/10 hover:text-destructive">
+        <button aria-label={`Hapus transaksi ${title}`} onClick={onDelete} className="grid size-9 shrink-0 place-items-center rounded-lg text-muted-foreground hover:hover:bg-destructive/10 hover:text-destructive">
           <Trash2 size={16} />
         </button>
       )}

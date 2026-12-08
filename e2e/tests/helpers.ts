@@ -15,7 +15,7 @@ export async function shot(page: Page, name: string) {
 }
 
 let counter = 0;
-export const uniqueEmail = (name: string) => `${name.toLowerCase()}.${Date.now()}.${counter++}.${Math.random().toString(36).slice(2, 6)}@example.com`;
+export const uniqueEmail = (name: string) => `${name.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 20)}.${Date.now()}.${counter++}.${Math.random().toString(36).slice(2, 6)}@example.com`;
 
 export async function register(page: Page, name: string, password = 'rahasia123') {
   const email = uniqueEmail(name);

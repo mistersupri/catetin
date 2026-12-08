@@ -106,7 +106,7 @@ export function Layout() {
             </li>
           ) : (
             <li key={i} className="flex justify-center">
-              <button aria-label="Catat transaksi" onClick={() => setStep('choose')} className="-mt-6 grid size-14 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/30 ring-4 ring-background outline-none hover:bg-primary/90 focus-visible:ring-primary/40">
+              <button aria-label="Catat transaksi" onClick={() => setStep('choose')} className="-mt-6 grid size-14 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/30 ring-4 ring-background outline-none hover:bg-primary/90 focus-visible:ring-primary/40">
                 <Plus className="size-7" aria-hidden />
               </button>
             </li>

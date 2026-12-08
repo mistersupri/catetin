@@ -137,7 +137,7 @@ export function HoldingDetailPage() {
       <Link to="/investasi" className="text-sm font-semibold text-primary">‹ Investasi</Link>
       <div className="flex items-center gap-3">
         <IconTile icon={ASSET_ICON[h.kind]!} className="size-14 rounded-2xl [&_svg]:size-6" />
-        <div><h1 className="text-2xl font-extrabold tracking-tight">{h.name}</h1><p className="text-sm text-muted-foreground">{KIND_LABEL[h.kind]} · {h.symbol}</p></div>
+        <div className="min-w-0"><h1 className="truncate text-2xl font-extrabold tracking-tight">{h.name}</h1><p className="text-sm text-muted-foreground">{KIND_LABEL[h.kind]} · {h.symbol}</p></div>
       </div>
       <Card>
         <p className="text-sm text-muted-foreground">Nilai sekarang</p>

@@ -45,8 +45,8 @@ export function GoalsPage() {
                 <Card data-testid="goal-card">
                   <div className="flex items-center gap-3">
                     <IconTile icon={iconByName(g.icon)} className="size-12" />
-                    <div className="flex-1"><p className="font-bold">{g.name}</p><p className="text-xs text-muted-foreground">{g.targetDate ? `Target ${g.targetDate}` : 'Tanpa tenggat'}</p></div>
-                    <button aria-label={`Hapus tujuan ${g.name}`} onClick={() => remove.mutate(g.id)} className="grid size-9 place-items-center rounded-lg text-muted-foreground hover:hover:bg-destructive/10 hover:text-destructive"><Trash2 size={16} /></button>
+                    <div className="min-w-0 flex-1"><p className="truncate font-bold">{g.name}</p><p className="text-xs text-muted-foreground">{g.targetDate ? `Target ${g.targetDate}` : 'Tanpa tenggat'}</p></div>
+                    <button aria-label={`Hapus tujuan ${g.name}`} onClick={() => remove.mutate(g.id)} className="grid size-9 shrink-0 place-items-center rounded-lg text-muted-foreground hover:hover:bg-destructive/10 hover:text-destructive"><Trash2 size={16} /></button>
                   </div>
                   <div className="mt-3 flex justify-between text-sm"><span className="num font-bold">{formatRupiah(g.savedAmount)}</span><span className="num text-muted-foreground">{formatRupiah(g.targetAmount)}</span></div>
                   <div className="my-2"><ProgressBar ratio={ratio} label={`Progres ${g.name}`} /></div>
@@ -65,7 +65,7 @@ export function GoalsPage() {
           <div className="flex flex-wrap gap-2" role="group" aria-label="Ikon">
             {GOAL_ICONS.map((i) => {
               const I = iconByName(i.name);
-              return <button key={i.name} type="button" aria-label={i.label} title={i.label} aria-pressed={icon === i.name} onClick={() => setIcon(i.name)} className={`grid size-11 place-items-center rounded-xl border outline-none focus-visible:ring-3 focus-visible:ring-ring/40 ${icon === i.name ? 'border-primary bg-secondary text-primary' : 'text-muted-foreground'}`}><I className="size-5" aria-hidden /></button>;
+              return <button key={i.name} type="button" aria-label={i.label} title={i.label} aria-pressed={icon === i.name} onClick={() => setIcon(i.name)} className={`grid size-11 shrink-0 place-items-center rounded-xl border outline-none focus-visible:ring-3 focus-visible:ring-ring/40 ${icon === i.name ? 'border-primary bg-secondary text-primary' : 'text-muted-foreground'}`}><I className="size-5" aria-hidden /></button>;
             })}
           </div>
           <Field label="Nama tujuan">{(id) => <Input id={id} value={name} onChange={(e) => setName(e.target.value)} placeholder="Mis. Dana darurat" required />}</Field>
