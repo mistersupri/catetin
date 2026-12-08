@@ -6,7 +6,8 @@ export default defineConfig({
   target: 'node22',
   platform: 'node',
   clean: true,
-  noExternal: ['@catetin/core'],
+  noExternal: [/.*/],
+  banner: { js: "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);" },
   // node:sqlite is a builtin; keep it external.
   external: ['node:sqlite'],
 });

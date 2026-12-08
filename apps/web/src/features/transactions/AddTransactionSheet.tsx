@@ -1,0 +1,94 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
+import type { TransactionType } from '@catetin/core';
+import { Button, ErrorNote, Field, Input, MoneyInput, Segmented, Select, Sheet, cx } from '../../components/ui';
+import { api } from '../../lib/api';
+import { todayStr } from '../../lib/format';
+import { useSession } from '../../lib/session';
+
+export function AddTransactionSheet({ open, onClose }: { open: boolean; onClose(): void }) {
+  const { space } = useSession();
+  const qc = useQueryClient();
+  const wallets = useQuery({ queryKey: ['wallets', space.id], queryFn: () => api.wallets(space.id), enabled: open });
+  const categories = useQuery({ queryKey: ['categories', space.id], queryFn: () => api.categories(space.id), enabled: open });
+
+  const [type, setType] = useState<TransactionType>('expense');
+  const [amount, setAmount] = useState(0);
+  const [walletId, setWalletId] = useState('');
+  const [toWalletId, setToWalletId] = useState('');
+  const [categoryId, setCategoryId] = useState('');
+  const [date, setDate] = useState(todayStr());
+  const [note, setNote] = useState('');
+
+  const ws = wallets.data?.wallets ?? [];
+  useEffect(() => {
+    if (!walletId && ws[0]) setWalletId(ws[0].id);
+  }, [ws, walletId]);
+  useEffect(() => setCategoryId(''), [type]);
+
+  const cats = (categories.data?.categories ?? []).filter((c) => c.type === type);
+  const save = useMutation({
+    mutationFn: () => api.createTransaction(space.id, {
+      type, amount, walletId, toWalletId: type === 'transfer' ? toWalletId : null,
+      categoryId: type === 'transfer' ? null : categoryId, note, date,
+    }),
+    onSuccess: async () => {
+      await qc.invalidateQueries();
+      setType('expense'); setAmount(0); setNote(''); setCategoryId(''); setToWalletId(''); setDate(todayStr());
+      onClose();
+    },
+  });
+
+  const ready = amount > 0 && walletId && (type === 'transfer' ? toWalletId && toWalletId !== walletId : categoryId);
+  return (
+    <Sheet open={open} onClose={onClose} title="Catat transaksi">
+      <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (ready) save.mutate(); }}>
+        <Segmented<TransactionType>
+          label="Jenis transaksi" value={type} onChange={setType}
+          options={[{ value: 'expense', label: 'Pengeluaran' }, { value: 'income', label: 'Pemasukan' }, { value: 'transfer', label: 'Transfer' }]}
+        />
+        <Field label="Nominal">{(id) => <MoneyInput id={id} large autoFocus value={amount} onChange={setAmount} />}</Field>
+
+        {type !== 'transfer' && (
+          <fieldset>
+            <legend className="mb-1.5 text-sm font-semibold">Kategori</legend>
+            <div className="grid grid-cols-3 gap-2">
+              {cats.map((c) => (
+                <button
+                  key={c.id} type="button" aria-pressed={categoryId === c.id} onClick={() => setCategoryId(c.id)}
+                  className={cx('flex min-h-16 flex-col items-center justify-center gap-0.5 rounded-xl border px-1 py-2 text-center text-xs font-semibold transition',
+                    categoryId === c.id ? 'border-brand-600 bg-brand-50 text-brand-800' : 'border-line bg-white hover:bg-canvas')}
+                >
+                  <span className="text-xl" aria-hidden>{c.icon}</span>{c.name}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+        )}
+
+        <div className="grid grid-cols-2 gap-3">
+          <Field label={type === 'transfer' ? 'Dari dompet' : 'Dompet'}>
+            {(id) => <Select id={id} value={walletId} onChange={(e) => setWalletId(e.target.value)}>{ws.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</Select>}
+          </Field>
+          {type === 'transfer' ? (
+            <Field label="Ke dompet">
+              {(id) => (
+                <Select id={id} value={toWalletId} onChange={(e) => setToWalletId(e.target.value)}>
+                  <option value="">Pilih…</option>
+                  {ws.filter((w) => w.id !== walletId).map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
+                </Select>
+              )}
+            </Field>
+          ) : (
+            <Field label="Tanggal">{(id) => <Input id={id} type="date" value={date} onChange={(e) => setDate(e.target.value)} />}</Field>
+          )}
+        </div>
+        {type === 'transfer' && <Field label="Tanggal">{(id) => <Input id={id} type="date" value={date} onChange={(e) => setDate(e.target.value)} />}</Field>}
+        <Field label="Catatan (opsional)">{(id) => <Input id={id} value={note} maxLength={200} placeholder="Mis. makan siang bareng" onChange={(e) => setNote(e.target.value)} />}</Field>
+
+        <ErrorNote error={save.error} />
+        <Button type="submit" className="w-full" disabled={!ready || save.isPending}>{save.isPending ? 'Menyimpan…' : 'Simpan'}</Button>
+      </form>
+    </Sheet>
+  );
+}

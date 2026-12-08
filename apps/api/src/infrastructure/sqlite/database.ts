@@ -1,4 +1,8 @@
-import { DatabaseSync } from 'node:sqlite';
+import type { DatabaseSync as DatabaseSyncType } from 'node:sqlite';
+
+// Loaded via getBuiltinModule: bundlers strip the `node:` prefix from `sqlite`, which breaks the import.
+const { DatabaseSync } = process.getBuiltinModule('node:sqlite');
+type DatabaseSync = DatabaseSyncType;
 
 const MIGRATIONS: string[] = [
   `

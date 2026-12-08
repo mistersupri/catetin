@@ -1,0 +1,43 @@
+import { Navigate, Route, Routes } from 'react-router-dom';
+import { Layout } from './components/Layout';
+import { Spinner } from './components/ui';
+import { SessionProvider } from './lib/session';
+import { AccountPage } from './pages/Account';
+import { LoginPage, RegisterPage } from './pages/Auth';
+import { BudgetsPage } from './pages/Budgets';
+import { DashboardPage } from './pages/Dashboard';
+import { GoalsPage } from './pages/Goals';
+import { HoldingDetailPage, InvestmentsPage, MarketPage } from './pages/Investments';
+import { ReportsPage } from './pages/Reports';
+import { SpacesPage } from './pages/Spaces';
+import { TransactionsPage } from './pages/Transactions';
+import { WalletsPage } from './pages/Wallets';
+
+export function App() {
+  return (
+    <Routes>
+      <Route path="/masuk" element={<LoginPage />} />
+      <Route path="/daftar" element={<RegisterPage />} />
+      <Route
+        element={
+          <SessionProvider onLoggedOut={() => {}} loading={<Spinner />} signedOut={<Navigate to="/masuk" replace />}>
+            <Layout />
+          </SessionProvider>
+        }
+      >
+        <Route index element={<DashboardPage />} />
+        <Route path="transaksi" element={<TransactionsPage />} />
+        <Route path="laporan" element={<ReportsPage />} />
+        <Route path="anggaran" element={<BudgetsPage />} />
+        <Route path="investasi" element={<InvestmentsPage />} />
+        <Route path="investasi/:id" element={<HoldingDetailPage />} />
+        <Route path="pasar" element={<MarketPage />} />
+        <Route path="dompet" element={<WalletsPage />} />
+        <Route path="tujuan" element={<GoalsPage />} />
+        <Route path="space" element={<SpacesPage />} />
+        <Route path="akun" element={<AccountPage />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Route>
+    </Routes>
+  );
+}

@@ -9,3 +9,4 @@ e2e/playwright-report
 e2e/.data
 apps/web/android
 *.tsbuildinfo
+e2e/screenshots
