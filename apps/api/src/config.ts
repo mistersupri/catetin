@@ -7,6 +7,9 @@ export interface Config {
   marketProvider: 'yahoo' | 'simulated';
   marketFallback: 'simulated' | 'none';
   authRateLimit: number;
+  geminiApiKey: string | null;
+  geminiModel: string;
+  receiptProvider: 'gemini' | 'simulated' | 'none';
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -21,5 +24,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     marketProvider: env.MARKET_PROVIDER === 'simulated' ? 'simulated' : 'yahoo',
     marketFallback: env.MARKET_FALLBACK === 'simulated' ? 'simulated' : 'none',
     authRateLimit: Number(env.AUTH_RATE_LIMIT ?? 20),
+    geminiApiKey: env.GEMINI_API_KEY || null,
+    geminiModel: env.GEMINI_MODEL || 'gemini-2.5-flash',
+    receiptProvider: env.RECEIPT_PROVIDER === 'simulated' ? 'simulated' : env.GEMINI_API_KEY ? 'gemini' : 'none',
   };
 }

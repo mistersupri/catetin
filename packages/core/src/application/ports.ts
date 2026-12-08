@@ -101,6 +101,19 @@ export interface MarketDataProvider {
   getQuote(kind: AssetKind, symbol: string): Promise<Quote | null>;
 }
 
+export interface ReceiptImage { mimeType: string; base64: string }
+/** What the scanner read off a receipt. Every field may be missing when it is not legible. */
+export interface ReceiptReading {
+  merchant: string | null;
+  total: number | null;
+  date: string | null;
+  categoryName: string | null;
+  source: 'gemini' | 'simulated';
+}
+export interface ReceiptScanner {
+  scan(image: ReceiptImage, expenseCategoryNames: string[], today: string): Promise<ReceiptReading>;
+}
+
 export interface Deps {
   users: UserRepository;
   spaces: SpaceRepository;
@@ -116,4 +129,6 @@ export interface Deps {
   ids: IdGenerator;
   clock: Clock;
   market: MarketDataProvider;
+  /** Optional: receipt OCR is only available when a scanner is configured. */
+  receipts?: ReceiptScanner;
 }

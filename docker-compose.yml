@@ -4,6 +4,7 @@ services:
     environment:
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
       MARKET_PROVIDER: ${MARKET_PROVIDER:-yahoo}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
     volumes: [catetin-data:/data]
   web:
     build: { context: ., dockerfile: docker/Dockerfile.web }

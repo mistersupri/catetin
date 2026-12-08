@@ -7,6 +7,7 @@ import type { Config } from './config.js';
 const config: Config = {
   port: 0, host: '127.0.0.1', databaseFile: ':memory:', jwtSecret: 'test', corsOrigin: true,
   marketProvider: 'simulated', marketFallback: 'none', authRateLimit: 1000,
+  geminiApiKey: null, geminiModel: 'x', receiptProvider: 'none',
 };
 
 let container: Container;
@@ -216,5 +217,48 @@ describe('debts, idempotent transactions and streak', () => {
     expect(await streak('2026-12-07')).toBe(2);
     expect(await streak('2026-12-08')).toBe(2); // yesterday still counts
     expect(await streak('2026-12-09')).toBe(0);
+  });
+});
+
+describe('receipt scan', () => {
+  const img = { mimeType: 'image/jpeg', image: 'aGVsbG8=' };
+
+  it('is unavailable without a scanner', async () => {
+    const { token, personal } = await signup('Ani');
+    expect((await call('GET', '/api/v1/receipts/status', token)).body.available).toBe(false);
+    const r = await call('POST', `/api/v1/spaces/${personal}/receipts/scan`, token, img);
+    expect(r.status).toBe(503);
+  });
+
+  it('turns a reading into a reviewable expense and rejects bad input', async () => {
+    const c = buildContainer(config, {
+      receipts: { scan: async () => ({ merchant: 'Alfamart', total: 42_300.4, date: '2999-01-01', categoryName: 'Belanja', source: 'gemini' as const }) },
+    });
+    const s = buildServer(c, config);
+    const post = async (url: string, payload: unknown, token: string) =>
+      s.inject({ method: 'POST', url, payload: payload as object, headers: { authorization: `Bearer ${token}` } });
+    const reg = await s.inject({ method: 'POST', url: '/api/v1/auth/register', payload: { name: 'Budi', email: 'budi@example.com', password: 'password123' } });
+    const token = JSON.parse(reg.body).token as string;
+    const spaces = JSON.parse((await s.inject({ method: 'GET', url: '/api/v1/spaces', headers: { authorization: `Bearer ${token}` } })).body).spaces;
+    const url = `/api/v1/spaces/${spaces[0].id}/receipts/scan`;
+    const ok = JSON.parse((await post(url, img, token)).body).receipt;
+    expect(ok).toMatchObject({ type: 'expense', amount: 42_300, note: 'Alfamart', source: 'gemini' });
+    expect(ok.date).toBeUndefined(); // future dates are dropped
+    expect(ok.categoryId).toBeTruthy();
+    expect((await post(url, { mimeType: 'application/pdf', image: 'aGVsbG8=' }, token)).statusCode).toBe(400);
+    const other = JSON.parse((await s.inject({ method: 'POST', url: '/api/v1/auth/register', payload: { name: 'Cici', email: 'cici@example.com', password: 'password123' } })).body).token as string;
+    expect((await post(url, img, other)).statusCode).toBe(403);
+    await s.close(); c.close();
+  });
+
+  it('refuses a receipt with no readable total', async () => {
+    const c = buildContainer(config, { receipts: { scan: async () => ({ merchant: null, total: null, date: null, categoryName: null, source: 'gemini' as const }) } });
+    const s = buildServer(c, config);
+    const reg = await s.inject({ method: 'POST', url: '/api/v1/auth/register', payload: { name: 'Dedi', email: 'dedi@example.com', password: 'password123' } });
+    const token = JSON.parse(reg.body).token as string;
+    const spaces = JSON.parse((await s.inject({ method: 'GET', url: '/api/v1/spaces', headers: { authorization: `Bearer ${token}` } })).body).spaces;
+    const r = await s.inject({ method: 'POST', url: `/api/v1/spaces/${spaces[0].id}/receipts/scan`, payload: img, headers: { authorization: `Bearer ${token}` } });
+    expect(r.statusCode).toBe(400);
+    await s.close(); c.close();
   });
 });

@@ -5,6 +5,8 @@ export interface QuickEntry {
   amount: number;
   categoryId: string | null;
   note: string;
+  /** YYYY-MM-DD, when the source (e.g. a receipt) states one. */
+  date?: string;
 }
 
 const MULTIPLIER: Record<string, number> = { rb: 1e3, ribu: 1e3, k: 1e3, jt: 1e6, juta: 1e6 };

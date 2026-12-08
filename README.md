@@ -36,6 +36,9 @@ Butuh Node ≥ 22.13 (memakai `node:sqlite` bawaan).
 | `JWT_SECRET` | wajib di production |
 | `DATABASE_FILE` | default `./catetin.db` |
 | `MARKET_PROVIDER` | `yahoo` (default) / `simulated` |
+| `GEMINI_API_KEY` | Mengaktifkan "Foto struk" (baca struk dengan Google Gemini). Tanpa ini fitur menampilkan pesan belum aktif. |
+| `GEMINI_MODEL` | Model Gemini, default `gemini-2.5-flash` |
+| `RECEIPT_PROVIDER` | `simulated` hanya untuk tes e2e (hasil tetap, berlabel simulasi) |
 | `MARKET_FALLBACK` | `none` (default) / `simulated` bila Yahoo gagal |
 | `CORS_ORIGIN` | daftar origin dipisah koma |
 

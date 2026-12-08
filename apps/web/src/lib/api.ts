@@ -1,6 +1,6 @@
 import type {
   BudgetStatus, Category, Debt, DebtKind, Goal, HoldingTrade, HoldingView, MemberView, Portfolio, PublicUser, Quote,
-  Space, TransactionType, TransactionView, WalletType, WalletView,
+  ScannedReceipt, Space, TransactionType, TransactionView, WalletType, WalletView,
 } from '@catetin/core';
 
 const BASE = (import.meta.env.VITE_API_URL ?? '') + '/api/v1';
@@ -92,6 +92,8 @@ export const api = {
   wallets: (id: string) => get<{ wallets: WalletView[] }>(`${s(id)}/wallets`),
   createWallet: (id: string, b: { name: string; type: WalletType; initialBalance: number }) => post(`${s(id)}/wallets`, b),
   deleteWallet: (id: string, wid: string) => del(`${s(id)}/wallets/${wid}`),
+  receiptsAvailable: () => get<{ available: boolean }>('/receipts/status'),
+  scanReceipt: (id: string, image: { mimeType: string; image: string }) => post<{ receipt: ScannedReceipt }>(`${s(id)}/receipts/scan`, image),
   categories: (id: string) => get<{ categories: Category[] }>(`${s(id)}/categories`),
 
   transactions: (id: string, q: { month?: string; type?: string; limit?: number } = {}) => {

@@ -3,6 +3,7 @@ import type { Config } from './config.js';
 import { openDatabase } from './infrastructure/sqlite/database.js';
 import { sqliteRepositories } from './infrastructure/sqlite/repositories.js';
 import { hmacTokens, scryptHasher, uuidGenerator } from './infrastructure/security/crypto.js';
+import { GeminiReceiptScanner, SimulatedReceiptScanner } from './infrastructure/receipts/scanners.js';
 import { CachedMarketProvider, SimulatedMarketProvider, YahooMarketProvider } from './infrastructure/market/providers.js';
 
 export interface Container {
@@ -26,6 +27,9 @@ export function buildContainer(config: Config, overrides: Partial<Deps> = {}): C
     ids: uuidGenerator,
     clock: { now: () => new Date() },
     market,
+    receipts: config.receiptProvider === 'simulated' ? new SimulatedReceiptScanner()
+      : config.receiptProvider === 'gemini' && config.geminiApiKey ? new GeminiReceiptScanner(config.geminiApiKey, config.geminiModel)
+      : undefined,
     ...overrides,
   };
   return { app: createApplication(deps), tokens: deps.tokens, close: () => db.close() };

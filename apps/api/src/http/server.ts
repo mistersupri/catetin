@@ -6,7 +6,7 @@ import type { Config } from '../config.js';
 import type { Container } from '../composition.js';
 
 const STATUS: Record<ErrorCode, number> = {
-  VALIDATION: 400, UNAUTHORIZED: 401, FORBIDDEN: 403, NOT_FOUND: 404, CONFLICT: 409,
+  VALIDATION: 400, UNAUTHORIZED: 401, FORBIDDEN: 403, NOT_FOUND: 404, CONFLICT: 409, UNAVAILABLE: 503,
 };
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Tanggal tidak valid');
@@ -114,6 +114,12 @@ export function buildServer(c: Container, config: Pick<Config, 'corsOrigin' | 'a
       const p = sid.extend(id.shape).parse(req.params);
       await app.wallets.remove(req.userId, p.sid, p.id);
       return reply.code(204).send();
+    });
+
+    r.get('/api/v1/receipts/status', async () => ({ available: app.receipts.available() }));
+    r.post('/api/v1/spaces/:sid/receipts/scan', { bodyLimit: 7_000_000 }, async (req) => {
+      const body = z.object({ mimeType: z.string(), image: z.string() }).parse(req.body);
+      return { receipt: await app.receipts.scan(req.userId, sid.parse(req.params).sid, { mimeType: body.mimeType, base64: body.image }) };
     });
 
     r.get('/api/v1/spaces/:sid/categories', async (req) => ({ categories: await app.transactions.categories(req.userId, sid.parse(req.params).sid) }));

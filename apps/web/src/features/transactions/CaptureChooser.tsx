@@ -4,7 +4,7 @@ import { Badge } from '@/components/ui/badge';
 import { Sheet, cx } from '../../components/kit';
 import { useConnectivity } from '../../lib/offline';
 
-export type CaptureMode = 'manual' | 'type' | 'voice' | 'split' | 'debt';
+export type CaptureMode = 'manual' | 'type' | 'voice' | 'split' | 'debt' | 'receipt';
 
 export function OfflineNotice({ compact }: { compact?: boolean }) {
   const { online, pending } = useConnectivity();
@@ -41,7 +41,7 @@ export function CaptureChooser({ open, onClose, onPick }: { open: boolean; onClo
         <div className="grid grid-cols-3 gap-3">
           <Tile icon={<Keyboard size={26} />} label="Ketik" onClick={() => onPick('type')} />
           <Tile icon={<Mic size={26} />} label="Bicara" onClick={() => onPick('voice')} />
-          <Tile icon={<Camera size={26} />} label="Foto struk" badge="Segera" disabled />
+          <Tile icon={<Camera size={26} />} label="Foto struk" badge="Baru" onClick={() => onPick('receipt')} />
           <Tile icon={<Users size={26} />} label="Split bill" badge="Baru" onClick={() => onPick('split')} />
           <Tile icon={<HandCoins size={26} />} label="Hutang piutang" onClick={() => onPick('debt')} />
           <Tile icon={<PenLine size={26} />} label="Catat manual" onClick={() => onPick('manual')} />

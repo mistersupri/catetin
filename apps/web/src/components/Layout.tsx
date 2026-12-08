@@ -5,6 +5,7 @@ import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import type { QuickEntry } from '@catetin/core';
 import { AddTransactionSheet } from '../features/transactions/AddTransactionSheet';
 import { CaptureChooser, OfflineNotice, type CaptureMode } from '../features/transactions/CaptureChooser';
+import { ReceiptSheet } from '../features/transactions/ReceiptSheet';
 import { QuickEntrySheet } from '../features/transactions/QuickEntrySheet';
 import { SplitBillSheet } from '../features/transactions/SplitBillSheet';
 import { api } from '../lib/api';
@@ -122,6 +123,7 @@ export function Layout() {
         open={step === 'type' || step === 'voice'} voice={step === 'voice'} onClose={close}
         onParsed={(e) => { setPrefill(e); setStep('manual'); }}
       />
+      <ReceiptSheet open={step === 'receipt'} onClose={close} onRead={(e) => { setPrefill(e); setStep('manual'); }} />
       <SplitBillSheet open={step === 'split'} onClose={close} />
       <AddTransactionSheet open={step === 'manual'} onClose={close} initial={prefill} />
     </AddCtx.Provider>

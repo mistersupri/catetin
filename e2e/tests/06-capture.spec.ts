@@ -10,7 +10,7 @@ test('menu "Mau catat pakai apa?" menampilkan semua cara mencatat', async ({ pag
   for (const name of ['Ketik', 'Bicara', 'Split bill', 'Hutang piutang', 'Catat manual']) {
     await expect(chooser(page).getByRole('button', { name })).toBeEnabled();
   }
-  await expect(chooser(page).getByRole('button', { name: /Foto struk/ })).toBeDisabled();
+  await expect(chooser(page).getByRole('button', { name: /Foto struk/ })).toBeEnabled();
   await shot(page, '26-mau-catat-pakai-apa');
 });
 
@@ -150,4 +150,26 @@ test('streak: hari berturut-turut mencatat tampil di beranda', async ({ page }) 
   await page.goto('/');
   await expect(page.getByTestId('streak')).toHaveText('1 hari');
   await shot(page, '32-beranda-streak');
+});
+
+test('foto struk: gambar dibaca lalu mengisi form, dicek, dan disimpan', async ({ page }) => {
+  await register(page, 'Rani');
+  await openChooser(page);
+  await chooser(page).getByRole('button', { name: /Foto struk/ }).click();
+  const dlg = page.getByRole('dialog', { name: 'Foto struk' });
+  await expect(dlg.getByRole('button', { name: 'Ambil atau pilih foto' })).toBeEnabled();
+  await shot(page, '34-foto-struk');
+  // 1x1 PNG: the simulated scanner ignores pixels, the browser still has to decode and resize it.
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+  await dlg.getByTestId('receipt-input').setInputFiles({ name: 'struk.png', mimeType: 'image/png', buffer: png });
+
+  const form = page.getByRole('dialog', { name: 'Catat transaksi' });
+  await expect(form.getByLabel('Nominal')).toHaveValue('87.500');
+  await expect(form.getByLabel('Catatan (opsional)')).toHaveValue('Toko contoh (simulasi)');
+  await expect(form.getByRole('button', { name: 'Belanja' })).toHaveAttribute('aria-pressed', 'true');
+  await shot(page, '35-struk-terbaca');
+  await form.getByRole('button', { name: 'Simpan' }).click();
+  await expect(form).toBeHidden();
+  await page.goto('/transaksi');
+  await expect(page.getByTestId('tx-row')).toContainText('Rp 87.500');
 });

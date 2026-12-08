@@ -37,6 +37,7 @@ export default defineConfig({
         HOST: '127.0.0.1',
         DATABASE_FILE: resolve(dataDir, 'e2e.db'),
         MARKET_PROVIDER: 'simulated',
+        RECEIPT_PROVIDER: 'simulated',
         AUTH_RATE_LIMIT: '10000',
         JWT_SECRET: 'e2e-secret',
       },

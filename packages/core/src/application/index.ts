@@ -5,6 +5,7 @@ import { debtUseCases } from './debts.js';
 import { goalUseCases } from './goals.js';
 import { marketUseCases } from './market.js';
 import { portfolioUseCases } from './portfolio.js';
+import { receiptUseCases } from './receipts.js';
 import { reportUseCases } from './reports.js';
 import { spaceUseCases } from './spaces.js';
 import { transactionUseCases } from './transactions.js';
@@ -22,6 +23,7 @@ export function createApplication(deps: Deps) {
     debts: debtUseCases(deps),
     portfolio: portfolioUseCases(deps),
     market: marketUseCases(deps),
+    receipts: receiptUseCases(deps),
     reports: reportUseCases(deps),
   };
 }

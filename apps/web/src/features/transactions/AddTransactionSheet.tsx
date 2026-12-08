@@ -32,6 +32,7 @@ export function AddTransactionSheet({ open, onClose, initial }: { open: boolean;
   useEffect(() => {
     if (open && initial) {
       setType(initial.type); setAmount(initial.amount); setCategoryId(initial.categoryId ?? ''); setNote(initial.note);
+      if (initial.date) setDate(initial.date);
     }
   }, [open, initial]);
 
