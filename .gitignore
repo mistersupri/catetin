@@ -1,0 +1,12 @@
+node_modules
+dist
+*.db
+*.db-*
+.env
+coverage
+e2e/test-results
+e2e/playwright-report
+e2e/.data
+apps/web/android
+*.tsbuildinfo
+e2e/screenshots

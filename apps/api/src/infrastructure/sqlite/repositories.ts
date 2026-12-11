@@ -1,0 +1,304 @@
+import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
+import type {
+  Budget, BudgetRepository, Category, Debt, DebtRepository, CategoryRepository, Deps, Goal, GoalRepository, Holding,
+  HoldingRepository, HoldingTrade, Member, MemberView, Space, SpaceRepository, Transaction,
+  TransactionFilter, TransactionRepository, User, UserRepository, Wallet, WalletRepository,
+} from '@catetin/core';
+import { inTransaction } from './database.js';
+
+type Row = Record<string, unknown>;
+const all = (db: DatabaseSync, sql: string, ...p: SQLInputValue[]) => db.prepare(sql).all(...p) as Row[];
+const one = (db: DatabaseSync, sql: string, ...p: SQLInputValue[]) => (db.prepare(sql).get(...p) as Row | undefined) ?? null;
+const run = (db: DatabaseSync, sql: string, ...p: SQLInputValue[]) => void db.prepare(sql).run(...p);
+
+const toUser = (r: Row): User => ({
+  id: r.id as string, email: r.email as string, name: r.name as string,
+  passwordHash: r.password_hash as string, createdAt: r.created_at as string,
+});
+const toSpace = (r: Row): Space => ({
+  id: r.id as string, name: r.name as string, kind: r.kind as Space['kind'],
+  inviteCode: r.invite_code as string, ownerId: r.owner_id as string, createdAt: r.created_at as string,
+});
+const toWallet = (r: Row): Wallet => ({
+  id: r.id as string, spaceId: r.space_id as string, name: r.name as string, type: r.type as Wallet['type'],
+  initialBalance: r.initial_balance as number, createdAt: r.created_at as string,
+});
+const toCategory = (r: Row): Category => ({
+  id: r.id as string, spaceId: r.space_id as string, name: r.name as string,
+  type: r.type as Category['type'], icon: r.icon as string,
+});
+const toTx = (r: Row): Transaction => ({
+  id: r.id as string, spaceId: r.space_id as string, type: r.type as Transaction['type'],
+  amount: r.amount as number, walletId: r.wallet_id as string, toWalletId: (r.to_wallet_id as string) ?? null,
+  categoryId: (r.category_id as string) ?? null, note: r.note as string, date: r.date as string,
+  createdBy: r.created_by as string, createdAt: r.created_at as string,
+});
+const toBudget = (r: Row): Budget => ({
+  id: r.id as string, spaceId: r.space_id as string, categoryId: r.category_id as string, amount: r.amount as number,
+});
+const toGoal = (r: Row): Goal => ({
+  id: r.id as string, spaceId: r.space_id as string, name: r.name as string, icon: r.icon as string,
+  targetAmount: r.target_amount as number, savedAmount: r.saved_amount as number,
+  targetDate: (r.target_date as string) ?? null, createdAt: r.created_at as string,
+});
+const toHolding = (r: Row): Holding => ({
+  id: r.id as string, spaceId: r.space_id as string, kind: r.kind as Holding['kind'], symbol: r.symbol as string,
+  name: r.name as string, quantity: r.quantity as number, avgCost: r.avg_cost as number,
+  manualPrice: (r.manual_price as number) ?? null, manualPriceAt: (r.manual_price_at as string) ?? null,
+  createdAt: r.created_at as string,
+});
+const toTrade = (r: Row): HoldingTrade => ({
+  id: r.id as string, holdingId: r.holding_id as string, side: r.side as HoldingTrade['side'],
+  quantity: r.quantity as number, price: r.price as number, date: r.date as string, createdBy: r.created_by as string,
+});
+
+const toDebt = (r: Row): Debt => ({
+  id: r.id as string, spaceId: r.space_id as string, kind: r.kind as Debt['kind'], person: r.person as string,
+  amount: r.amount as number, paidAmount: r.paid_amount as number, dueDate: (r.due_date as string) ?? null,
+  note: r.note as string, createdBy: r.created_by as string, createdAt: r.created_at as string,
+});
+
+export function sqliteRepositories(db: DatabaseSync): Pick<
+  Deps,
+  'users' | 'spaces' | 'wallets' | 'categories' | 'transactions' | 'budgets' | 'goals' | 'holdings' | 'debts'
+> {
+  const users: UserRepository = {
+    async create(u) {
+      run(db, 'INSERT INTO users (id,email,name,password_hash,created_at) VALUES (?,?,?,?,?)',
+        u.id, u.email, u.name, u.passwordHash, u.createdAt);
+    },
+    async findByEmail(email) {
+      const r = one(db, 'SELECT * FROM users WHERE email = ?', email);
+      return r && toUser(r);
+    },
+    async findById(id) {
+      const r = one(db, 'SELECT * FROM users WHERE id = ?', id);
+      return r && toUser(r);
+    },
+  };
+
+  const spaces: SpaceRepository = {
+    async create(s, owner) {
+      inTransaction(db, () => {
+        run(db, 'INSERT INTO spaces (id,name,kind,invite_code,owner_id,created_at) VALUES (?,?,?,?,?,?)',
+          s.id, s.name, s.kind, s.inviteCode, s.ownerId, s.createdAt);
+        run(db, 'INSERT INTO members (space_id,user_id,role,joined_at) VALUES (?,?,?,?)',
+          owner.spaceId, owner.userId, owner.role, owner.joinedAt);
+      });
+    },
+    async findById(id) {
+      const r = one(db, 'SELECT * FROM spaces WHERE id = ?', id);
+      return r && toSpace(r);
+    },
+    async findByInviteCode(code) {
+      const r = one(db, 'SELECT * FROM spaces WHERE invite_code = ?', code);
+      return r && toSpace(r);
+    },
+    async listForUser(userId) {
+      return all(db,
+        `SELECT s.*, m.role, (SELECT COUNT(*) FROM members x WHERE x.space_id = s.id) AS member_count
+         FROM spaces s JOIN members m ON m.space_id = s.id WHERE m.user_id = ? ORDER BY s.created_at`, userId,
+      ).map((r) => ({ ...toSpace(r), role: r.role as Member['role'], memberCount: r.member_count as number }));
+    },
+    async getMember(spaceId, userId) {
+      const r = one(db, 'SELECT * FROM members WHERE space_id = ? AND user_id = ?', spaceId, userId);
+      return r && { spaceId, userId, role: r.role as Member['role'], joinedAt: r.joined_at as string };
+    },
+    async addMember(m) {
+      run(db, 'INSERT INTO members (space_id,user_id,role,joined_at) VALUES (?,?,?,?)', m.spaceId, m.userId, m.role, m.joinedAt);
+    },
+    async removeMember(spaceId, userId) {
+      run(db, 'DELETE FROM members WHERE space_id = ? AND user_id = ?', spaceId, userId);
+    },
+    async listMembers(spaceId): Promise<MemberView[]> {
+      return all(db,
+        `SELECT m.*, u.name, u.email FROM members m JOIN users u ON u.id = m.user_id
+         WHERE m.space_id = ? ORDER BY m.joined_at`, spaceId,
+      ).map((r) => ({
+        spaceId, userId: r.user_id as string, role: r.role as Member['role'], joinedAt: r.joined_at as string,
+        name: r.name as string, email: r.email as string,
+      }));
+    },
+  };
+
+  const wallets: WalletRepository = {
+    async create(w) {
+      run(db, 'INSERT INTO wallets (id,space_id,name,type,initial_balance,created_at) VALUES (?,?,?,?,?,?)',
+        w.id, w.spaceId, w.name, w.type, w.initialBalance, w.createdAt);
+    },
+    async findById(id) {
+      const r = one(db, 'SELECT * FROM wallets WHERE id = ?', id);
+      return r && toWallet(r);
+    },
+    async listBySpace(spaceId) {
+      return all(db, 'SELECT * FROM wallets WHERE space_id = ? ORDER BY created_at, rowid', spaceId).map(toWallet);
+    },
+    async delete(id) {
+      run(db, 'DELETE FROM wallets WHERE id = ?', id);
+    },
+  };
+
+  const categories: CategoryRepository = {
+    async createMany(cs) {
+      inTransaction(db, () => {
+        for (const c of cs) run(db, 'INSERT INTO categories (id,space_id,name,type,icon) VALUES (?,?,?,?,?)', c.id, c.spaceId, c.name, c.type, c.icon);
+      });
+    },
+    async findById(id) {
+      const r = one(db, 'SELECT * FROM categories WHERE id = ?', id);
+      return r && toCategory(r);
+    },
+    async listBySpace(spaceId) {
+      return all(db, 'SELECT * FROM categories WHERE space_id = ? ORDER BY rowid', spaceId).map(toCategory);
+    },
+  };
+
+  const transactions: TransactionRepository = {
+    async create(t) {
+      run(db,
+        `INSERT INTO transactions (id,space_id,type,amount,wallet_id,to_wallet_id,category_id,note,date,created_by,created_at)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+        t.id, t.spaceId, t.type, t.amount, t.walletId, t.toWalletId, t.categoryId, t.note, t.date, t.createdBy, t.createdAt);
+    },
+    async findById(id) {
+      const r = one(db, 'SELECT * FROM transactions WHERE id = ?', id);
+      return r && toTx(r);
+    },
+    async delete(id) {
+      run(db, 'DELETE FROM transactions WHERE id = ?', id);
+    },
+    async list(spaceId, f: TransactionFilter = {}) {
+      const where = ['space_id = ?'];
+      const params: SQLInputValue[] = [spaceId];
+      const add = (cond: string, v: SQLInputValue | undefined) => {
+        if (v !== undefined) { where.push(cond); params.push(v); }
+      };
+      add('date >= ?', f.from);
+      add('date <= ?', f.to);
+      add('type = ?', f.type);
+      add('(wallet_id = ? OR to_wallet_id = ?)', f.walletId);
+      if (f.walletId) params.push(f.walletId);
+      add('category_id = ?', f.categoryId);
+      const limit = f.limit && f.limit > 0 ? ` LIMIT ${Math.min(Math.floor(f.limit), 1000)}` : '';
+      return all(db, `SELECT * FROM transactions WHERE ${where.join(' AND ')} ORDER BY date DESC, created_at DESC, rowid DESC${limit}`, ...params).map(toTx);
+    },
+    async balanceDeltas(spaceId) {
+      const out: Record<string, number> = {};
+      const add = (id: unknown, v: unknown) => { out[id as string] = (out[id as string] ?? 0) + (v as number); };
+      for (const r of all(db,
+        `SELECT wallet_id AS id, SUM(CASE type WHEN 'income' THEN amount ELSE -amount END) AS d
+         FROM transactions WHERE space_id = ? GROUP BY wallet_id`, spaceId)) add(r.id, r.d);
+      for (const r of all(db,
+        `SELECT to_wallet_id AS id, SUM(amount) AS d FROM transactions
+         WHERE space_id = ? AND type = 'transfer' GROUP BY to_wallet_id`, spaceId)) add(r.id, r.d);
+      return out;
+    },
+    async countForWallet(walletId) {
+      const r = one(db, 'SELECT COUNT(*) AS n FROM transactions WHERE wallet_id = ? OR to_wallet_id = ?', walletId, walletId);
+      return (r?.n as number) ?? 0;
+    },
+  };
+
+  const budgets: BudgetRepository = {
+    async upsert(b) {
+      run(db,
+        `INSERT INTO budgets (id,space_id,category_id,amount) VALUES (?,?,?,?)
+         ON CONFLICT(space_id, category_id) DO UPDATE SET amount = excluded.amount`,
+        b.id, b.spaceId, b.categoryId, b.amount);
+      return toBudget(one(db, 'SELECT * FROM budgets WHERE space_id = ? AND category_id = ?', b.spaceId, b.categoryId)!);
+    },
+    async findById(id) {
+      const r = one(db, 'SELECT * FROM budgets WHERE id = ?', id);
+      return r && toBudget(r);
+    },
+    async listBySpace(spaceId) {
+      return all(db, 'SELECT * FROM budgets WHERE space_id = ?', spaceId).map(toBudget);
+    },
+    async delete(id) {
+      run(db, 'DELETE FROM budgets WHERE id = ?', id);
+    },
+  };
+
+  const goals: GoalRepository = {
+    async create(g) {
+      run(db, 'INSERT INTO goals (id,space_id,name,icon,target_amount,saved_amount,target_date,created_at) VALUES (?,?,?,?,?,?,?,?)',
+        g.id, g.spaceId, g.name, g.icon, g.targetAmount, g.savedAmount, g.targetDate, g.createdAt);
+    },
+    async findById(id) {
+      const r = one(db, 'SELECT * FROM goals WHERE id = ?', id);
+      return r && toGoal(r);
+    },
+    async listBySpace(spaceId) {
+      return all(db, 'SELECT * FROM goals WHERE space_id = ? ORDER BY created_at, rowid', spaceId).map(toGoal);
+    },
+    async update(g) {
+      run(db, 'UPDATE goals SET name=?, icon=?, target_amount=?, saved_amount=?, target_date=? WHERE id=?',
+        g.name, g.icon, g.targetAmount, g.savedAmount, g.targetDate, g.id);
+    },
+    async delete(id) {
+      run(db, 'DELETE FROM goals WHERE id = ?', id);
+    },
+  };
+
+  const addTrade = (t: HoldingTrade) =>
+    run(db, 'INSERT INTO holding_trades (id,holding_id,side,quantity,price,date,created_by) VALUES (?,?,?,?,?,?,?)',
+      t.id, t.holdingId, t.side, t.quantity, t.price, t.date, t.createdBy);
+
+  const holdings: HoldingRepository = {
+    async create(h, first) {
+      inTransaction(db, () => {
+        run(db,
+          `INSERT INTO holdings (id,space_id,kind,symbol,name,quantity,avg_cost,manual_price,manual_price_at,created_at)
+           VALUES (?,?,?,?,?,?,?,?,?,?)`,
+          h.id, h.spaceId, h.kind, h.symbol, h.name, h.quantity, h.avgCost, h.manualPrice, h.manualPriceAt, h.createdAt);
+        addTrade(first);
+      });
+    },
+    async findById(id) {
+      const r = one(db, 'SELECT * FROM holdings WHERE id = ?', id);
+      return r && toHolding(r);
+    },
+    async findBySymbol(spaceId, kind, symbol) {
+      const r = one(db, 'SELECT * FROM holdings WHERE space_id = ? AND kind = ? AND symbol = ?', spaceId, kind, symbol);
+      return r && toHolding(r);
+    },
+    async listBySpace(spaceId) {
+      return all(db, 'SELECT * FROM holdings WHERE space_id = ? ORDER BY created_at, rowid', spaceId).map(toHolding);
+    },
+    async update(h) {
+      run(db, 'UPDATE holdings SET name=?, quantity=?, avg_cost=?, manual_price=?, manual_price_at=? WHERE id=?',
+        h.name, h.quantity, h.avgCost, h.manualPrice, h.manualPriceAt, h.id);
+    },
+    async delete(id) {
+      run(db, 'DELETE FROM holdings WHERE id = ?', id);
+    },
+    async addTrade(t) {
+      addTrade(t);
+    },
+    async listTrades(holdingId) {
+      return all(db, 'SELECT * FROM holding_trades WHERE holding_id = ? ORDER BY date DESC, rowid DESC', holdingId).map(toTrade);
+    },
+  };
+
+  const debts: DebtRepository = {
+    async create(x) {
+      run(db, 'INSERT INTO debts (id,space_id,kind,person,amount,paid_amount,due_date,note,created_by,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)',
+        x.id, x.spaceId, x.kind, x.person, x.amount, x.paidAmount, x.dueDate, x.note, x.createdBy, x.createdAt);
+    },
+    async findById(id) {
+      const r = one(db, 'SELECT * FROM debts WHERE id = ?', id);
+      return r && toDebt(r);
+    },
+    async listBySpace(spaceId) {
+      return all(db, 'SELECT * FROM debts WHERE space_id = ? ORDER BY created_at DESC, rowid DESC', spaceId).map(toDebt);
+    },
+    async update(x) {
+      run(db, 'UPDATE debts SET paid_amount = ? WHERE id = ?', x.paidAmount, x.id);
+    },
+    async delete(id) {
+      run(db, 'DELETE FROM debts WHERE id = ?', id);
+    },
+  };
+
+  return { users, spaces, wallets, categories, transactions, budgets, goals, holdings, debts };
+}

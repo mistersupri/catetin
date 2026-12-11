@@ -1,0 +1,123 @@
+import { useQuery } from '@tanstack/react-query';
+import { ChevronRight, Flame, Receipt, TrendingUp } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { useAddTransaction } from '../components/Layout';
+import { Button, Card, EmptyState, IconTile, Money, ProgressBar, Spinner, usePrivacy } from '../components/kit';
+import { TransactionRow } from '../features/transactions/TransactionRow';
+import { api } from '../lib/api';
+import { iconByName } from '../lib/icons';
+import { currentMonth, formatRupiah, monthLabel, percent, todayStr } from '../lib/format';
+import { useSession } from '../lib/session';
+
+const SectionHead = ({ title, to, cta }: { title: string; to: string; cta: string }) => (
+  <div className="mb-3 flex items-center justify-between">
+    <h2 className="text-base font-bold">{title}</h2>
+    <Link to={to} className="flex items-center gap-0.5 rounded-md text-sm font-semibold text-primary outline-none focus-visible:ring-3 focus-visible:ring-ring/40">{cta}<ChevronRight className="size-4" aria-hidden /></Link>
+  </div>
+);
+
+export function DashboardPage() {
+  const { user, space } = useSession();
+  const month = currentMonth();
+  const q = useQuery({ queryKey: ['dashboard', space.id, month], queryFn: () => api.dashboard(space.id, month, todayStr()) });
+  const add = useAddTransaction();
+  const privacy = usePrivacy();
+  if (q.isLoading || !q.data) return <Spinner />;
+  const d = q.data;
+  const ratio = d.budget.total ? d.budget.spent / d.budget.total : 0;
+  const mask = (v: number) => (privacy.hidden ? 'Rp ••••••' : formatRupiah(v));
+
+  return (
+    <div className="space-y-5">
+      <section aria-label="Pengeluaran bulan ini">
+        <div className="flex items-center justify-between text-sm text-muted-foreground">
+          <p>Hai {user.name.split(' ')[0]} · pengeluaran {monthLabel(month).split(' ')[0]}</p>
+          <button onClick={privacy.toggle} aria-label={privacy.hidden ? 'Tampilkan nominal' : 'Sembunyikan nominal'} className="grid size-9 shrink-0 place-items-center rounded-full outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/40">
+            <privacy.Icon className="size-5" aria-hidden />
+          </button>
+        </div>
+        <div className="mt-1 flex items-start justify-between gap-3">
+          <p className="num text-[40px] font-extrabold leading-none tracking-tight" data-testid="month-expense">{mask(d.expense)}</p>
+          <span data-testid="streak" title="Hari berturut-turut kamu mencatat" className="mt-1 inline-flex shrink-0 items-center gap-1.5 rounded-full bg-muted px-3 py-1.5 text-sm font-bold text-warning">
+            <Flame className="size-4" aria-hidden />{d.streak} hari
+          </span>
+        </div>
+        <div className="mt-4 grid grid-cols-3 gap-2 rounded-2xl bg-muted p-3.5 text-sm">
+          <div><p className="text-muted-foreground">Hari ini</p><p className="num mt-0.5 font-bold" data-testid="today-expense">{mask(d.todayExpense)}</p></div>
+          <div><p className="text-muted-foreground">Total saldo</p><p className="num mt-0.5 font-bold" data-testid="total-balance">{mask(d.totalBalance)}</p></div>
+          <div>
+            <p className="text-muted-foreground">Sisa anggaran</p>
+            {d.budget.count === 0
+              ? <Link to="/anggaran" className="mt-0.5 block font-bold text-primary">Buat</Link>
+              : <p className="num mt-0.5 font-bold">{mask(d.budget.remaining)}</p>}
+          </div>
+        </div>
+        <div className="mt-2 flex justify-between px-1 text-sm text-muted-foreground">
+          <span>Kekayaan bersih (saldo + investasi)</span><span className="num font-semibold text-foreground" data-testid="net-worth">{mask(d.netWorth)}</span>
+        </div>
+      </section>
+
+      <div className="grid grid-cols-2 gap-3">
+        <Card><p className="text-xs font-semibold text-muted-foreground">Pemasukan bulan ini</p><p className="mt-1 text-lg font-extrabold"><Money value={d.income} tone="income" /></p></Card>
+        <Card><p className="text-xs font-semibold text-muted-foreground">Space</p><p className="mt-1 truncate text-lg font-extrabold">{space.name}</p><p className="text-xs text-muted-foreground">{d.memberCount} anggota</p></Card>
+      </div>
+
+      <Card>
+        <SectionHead title="Anggaran bulan ini" to="/anggaran" cta="Kelola" />
+        {d.budget.count === 0 ? (
+          <p className="text-sm text-muted-foreground">Belum ada anggaran. <Link to="/anggaran" className="font-bold text-primary">Buat anggaran</Link> agar tahu saat belanja hampir melewati batas.</p>
+        ) : (
+          <>
+            <div className="mb-2 flex justify-between text-sm"><span className="num">{formatRupiah(d.budget.spent)} <span className="text-muted-foreground">dari {formatRupiah(d.budget.total)}</span></span><span className="font-bold">{Math.round(ratio * 100)}%</span></div>
+            <ProgressBar ratio={ratio} level={ratio > 1 ? 'over' : ratio >= 0.8 ? 'warning' : 'ok'} label="Pemakaian anggaran" />
+            {d.budget.overCount > 0 && <p className="mt-2 text-sm font-semibold text-expense">{d.budget.overCount} kategori melebihi batas</p>}
+          </>
+        )}
+      </Card>
+
+      <Card>
+        <SectionHead title="Investasi" to="/investasi" cta="Portofolio" />
+        {d.portfolio.count === 0 ? (
+          <div className="flex items-center gap-3">
+            <IconTile icon={TrendingUp} />
+            <p className="text-sm text-muted-foreground">Pantau emas, saham, dan reksadana. <Link to="/investasi" className="font-bold text-primary">Tambah aset</Link></p>
+          </div>
+        ) : (
+          <div className="flex items-end justify-between">
+            <p className="num text-xl font-extrabold">{mask(d.portfolio.totalValue)}</p>
+            <p className="text-sm font-bold"><Money value={d.portfolio.totalPnl} tone="auto" /> <span className={d.portfolio.totalPnl >= 0 ? 'text-income' : 'text-expense'}>({percent(d.portfolio.totalPnlPct)})</span></p>
+          </div>
+        )}
+      </Card>
+
+      {d.goals.length > 0 && (
+        <Card>
+          <SectionHead title="Tujuan keuangan" to="/tujuan" cta="Semua" />
+          <ul className="space-y-3.5">
+            {d.goals.map((g) => {
+              const I = iconByName(g.icon);
+              return (
+                <li key={g.id} className="flex items-center gap-3">
+                  <IconTile icon={I} />
+                  <div className="min-w-0 flex-1">
+                    <div className="mb-1 flex justify-between text-sm"><span className="truncate font-semibold">{g.name}</span><span className="num text-muted-foreground">{Math.round((g.savedAmount / g.targetAmount) * 100)}%</span></div>
+                    <ProgressBar ratio={g.savedAmount / g.targetAmount} label={`Progres ${g.name}`} />
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
+      )}
+
+      <Card>
+        <SectionHead title="Transaksi terakhir" to="/transaksi" cta="Semua" />
+        {d.recent.length === 0 ? (
+          <EmptyState icon={Receipt} title="Belum ada transaksi" text="Catat pemasukan atau pengeluaran pertamamu." action={<Button shape="pill" onClick={add}>Catat transaksi</Button>} />
+        ) : (
+          <ul className="divide-y">{d.recent.map((t) => <TransactionRow key={t.id} tx={t} />)}</ul>
+        )}
+      </Card>
+    </div>
+  );
+}

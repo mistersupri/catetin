@@ -1,0 +1,131 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { ChartColumn, ChartPie, HandCoins, House, LineChart, Plus, ReceiptText, Target, TrendingUp, UserRound, Users, Wallet } from 'lucide-react';
+import { createContext, useContext, useEffect, useState } from 'react';
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import type { QuickEntry } from '@catetin/core';
+import { AddTransactionSheet } from '../features/transactions/AddTransactionSheet';
+import { CaptureChooser, OfflineNotice, type CaptureMode } from '../features/transactions/CaptureChooser';
+import { ReceiptSheet } from '../features/transactions/ReceiptSheet';
+import { QuickEntrySheet } from '../features/transactions/QuickEntrySheet';
+import { SplitBillSheet } from '../features/transactions/SplitBillSheet';
+import { api } from '../lib/api';
+import { flushQueue, useConnectivity } from '../lib/offline';
+import { useSession } from '../lib/session';
+import { Select, cx } from './kit';
+
+const AddCtx = createContext<() => void>(() => {});
+export const useAddTransaction = () => useContext(AddCtx);
+
+export const Wordmark = ({ className }: { className?: string }) => (
+  <span className={cx('text-2xl font-extrabold tracking-tight text-primary', className)}>catetin</span>
+);
+
+const bottom = [
+  { to: '/', label: 'Beranda', icon: House, end: true },
+  { to: '/laporan', label: 'Laporan', icon: ChartColumn },
+  null,
+  { to: '/anggaran', label: 'Anggaran', icon: ChartPie },
+  { to: '/akun', label: 'Akun', icon: UserRound },
+] as const;
+
+const side = [
+  { to: '/', label: 'Beranda', icon: House, end: true },
+  { to: '/transaksi', label: 'Transaksi', icon: ReceiptText },
+  { to: '/laporan', label: 'Laporan', icon: ChartColumn },
+  { to: '/anggaran', label: 'Anggaran', icon: ChartPie },
+  { to: '/investasi', label: 'Investasi', icon: TrendingUp },
+  { to: '/pasar', label: 'Pasar', icon: LineChart },
+  { to: '/dompet', label: 'Dompet', icon: Wallet },
+  { to: '/tujuan', label: 'Tujuan', icon: Target },
+  { to: '/hutang', label: 'Hutang piutang', icon: HandCoins },
+  { to: '/space', label: 'Space', icon: Users },
+  { to: '/akun', label: 'Akun', icon: UserRound },
+];
+
+export function Layout() {
+  const { spaces, space, setSpaceId } = useSession();
+  type Step = 'choose' | CaptureMode | null;
+  const [step, setStep] = useState<Step>(null);
+  const [prefill, setPrefill] = useState<QuickEntry | null>(null);
+  const nav = useNavigate();
+  const qc = useQueryClient();
+  const { online, pending } = useConnectivity();
+  const close = () => { setStep(null); setPrefill(null); };
+  // Keep what the entry form needs in cache so recording keeps working offline.
+  useQuery({ queryKey: ['wallets', space.id], queryFn: () => api.wallets(space.id) });
+  useQuery({ queryKey: ['categories', space.id], queryFn: () => api.categories(space.id) });
+
+  // Send entries saved while offline as soon as we're back online (and once at startup).
+  useEffect(() => {
+    if (!online || pending === 0) return;
+    void flushQueue().then((n) => { if (n > 0) void qc.invalidateQueries(); });
+  }, [online, pending, qc]);
+
+  return (
+    <AddCtx.Provider value={() => setStep('choose')}>
+      <div className="mx-auto flex min-h-dvh max-w-6xl">
+        <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r px-4 py-6 md:flex">
+          <Link to="/" className="mb-6 px-3"><Wordmark /></Link>
+          <nav aria-label="Menu utama" className="flex flex-col gap-0.5">
+            {side.map(({ to, label, icon: I, ...r }) => (
+              <NavLink key={to} to={to} end={'end' in r} className={({ isActive }) => cx('flex min-h-10 items-center gap-3 rounded-xl px-3 text-sm font-semibold transition-colors', isActive ? 'bg-secondary text-secondary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground')}>
+                <I className="size-[18px]" aria-hidden />{label}
+              </NavLink>
+            ))}
+          </nav>
+          <button onClick={() => setStep('choose')} className="mt-5 flex min-h-12 items-center justify-center gap-2 rounded-full bg-primary font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:ring-3 focus-visible:ring-ring/40 outline-none">
+            <Plus className="size-5" aria-hidden /> Catat transaksi
+          </button>
+        </aside>
+
+        <div className="flex min-w-0 flex-1 flex-col">
+          <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-transparent bg-background px-5 py-3 md:px-8">
+            <Link to="/" className="md:hidden"><Wordmark /></Link>
+            <span className="hidden md:block" />
+            <div className="w-44">
+              <Select aria-label="Space aktif" value={space.id} onChange={(e) => setSpaceId(e.target.value)} className="min-h-10 rounded-full font-semibold">
+                {spaces.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              </Select>
+            </div>
+          </header>
+          <main className="flex-1 px-5 pb-28 pt-2 md:px-8 md:pb-10">
+            <div className="mx-auto max-w-3xl">
+              <div className="mb-3 empty:hidden"><OfflineNotice compact /></div>
+              <Outlet />
+            </div>
+          </main>
+        </div>
+      </div>
+
+      <nav aria-label="Navigasi bawah" className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t bg-background md:hidden">
+        <ul className="mx-auto grid max-w-md grid-cols-5 items-end px-2 pt-1.5">
+          {bottom.map((it, i) => it ? (
+            <li key={it.to}>
+              <NavLink to={it.to} end={'end' in it} className={({ isActive }) => cx('flex min-h-12 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold', isActive ? 'text-primary' : 'text-muted-foreground')}>
+                <it.icon className="size-[22px]" aria-hidden />{it.label}
+              </NavLink>
+            </li>
+          ) : (
+            <li key={i} className="flex justify-center">
+              <button aria-label="Catat transaksi" onClick={() => setStep('choose')} className="-mt-6 grid size-14 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/30 ring-4 ring-background outline-none hover:bg-primary/90 focus-visible:ring-primary/40">
+                <Plus className="size-7" aria-hidden />
+              </button>
+            </li>
+          ))}
+        </ul>
+      </nav>
+
+      <CaptureChooser
+        open={step === 'choose'} onClose={close}
+        onPick={(m) => { if (m === 'debt') { close(); nav('/hutang'); } else setStep(m); }}
+      />
+      <QuickEntrySheet
+        open={step === 'type' || step === 'voice'} voice={step === 'voice'} onClose={close}
+        onParsed={(e) => { setPrefill(e); setStep('manual'); }}
+      />
+      <ReceiptSheet open={step === 'receipt'} onClose={close} onRead={(e) => { setPrefill(e); setStep('manual'); }} />
+      <SplitBillSheet open={step === 'split'} onClose={close} />
+      <AddTransactionSheet open={step === 'manual'} onClose={close} initial={prefill} />
+    </AddCtx.Provider>
+  );
+}

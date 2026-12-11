@@ -1,0 +1,14 @@
+FROM node:22-slim AS build
+RUN corepack enable
+WORKDIR /app
+COPY . .
+RUN pnpm install --frozen-lockfile --filter @catetin/api...
+RUN pnpm --filter @catetin/api build
+
+FROM node:22-slim
+ENV NODE_ENV=production PORT=3001 DATABASE_FILE=/data/catetin.db
+WORKDIR /app
+COPY --from=build /app/apps/api/dist ./dist
+VOLUME /data
+EXPOSE 3001
+CMD ["node", "dist/main.js"]
