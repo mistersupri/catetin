@@ -2,9 +2,10 @@ import { Bell, Camera, HandCoins, Keyboard, Mic, PenLine, Users, WifiOff } from 
 import type { ReactNode } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Sheet, cx } from '../../components/kit';
+import { isNative } from '../../lib/platform';
 import { useConnectivity } from '../../lib/offline';
 
-export type CaptureMode = 'manual' | 'type' | 'voice' | 'split' | 'debt' | 'receipt';
+export type CaptureMode = 'manual' | 'type' | 'voice' | 'split' | 'debt' | 'receipt' | 'notification';
 
 export function OfflineNotice({ compact }: { compact?: boolean }) {
   const { online, pending } = useConnectivity();
@@ -48,7 +49,11 @@ export function CaptureChooser({ open, onClose, onPick }: { open: boolean; onClo
         </div>
         <div className="flex items-center gap-3 text-sm text-muted-foreground">
           <span>Otomatis</span>
-          <span className="inline-flex items-center gap-2 rounded-full border px-3.5 py-2 font-semibold"><Bell size={15} aria-hidden /> Notifikasi · segera di Android</span>
+          {isNative ? (
+            <button type="button" onClick={() => onPick('notification')} className="inline-flex items-center gap-2 rounded-full border px-3.5 py-2 font-semibold text-foreground outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/40"><Bell size={15} aria-hidden /> Dari notifikasi</button>
+          ) : (
+            <span className="inline-flex items-center gap-2 rounded-full border px-3.5 py-2 font-semibold"><Bell size={15} aria-hidden /> Notifikasi · hanya di aplikasi Android</span>
+          )}
         </div>
       </div>
     </Sheet>

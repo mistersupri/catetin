@@ -1,4 +1,6 @@
+import { SpeechRecognition } from '@capacitor-community/speech-recognition';
 import { useCallback, useRef, useState } from 'react';
+import { isNative } from '../../lib/platform';
 
 interface Recognition {
   lang: string; interimResults: boolean; continuous: boolean;
@@ -17,9 +19,27 @@ export function useSpeech(onText: (t: string) => void) {
   const [listening, setListening] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const rec = useRef<Recognition | null>(null);
-  const supported = typeof window !== 'undefined' && !!getCtor();
+  const supported = isNative || (typeof window !== 'undefined' && !!getCtor());
+
+  const startNative = useCallback(async () => {
+    setError(null);
+    try {
+      const perm = await SpeechRecognition.requestPermissions();
+      if (perm.speechRecognition !== 'granted') { setError('Izin mikrofon ditolak'); return; }
+      if (!(await SpeechRecognition.available()).available) { setError('Pengenalan suara tidak tersedia di perangkat ini'); return; }
+      setListening(true);
+      const r = await SpeechRecognition.start({ language: 'id-ID', maxResults: 1, partialResults: false, popup: false });
+      const text = r.matches?.[0]?.trim();
+      if (text) onText(text);
+    } catch {
+      setError('Suara tidak terbaca, coba lagi');
+    } finally {
+      setListening(false);
+    }
+  }, [onText]);
 
   const start = useCallback(() => {
+    if (isNative) { void startNative(); return; }
     const C = getCtor();
     if (!C) return;
     setError(null);
@@ -33,7 +53,7 @@ export function useSpeech(onText: (t: string) => void) {
     rec.current = r;
     setListening(true);
     r.start();
-  }, [onText]);
-  const stop = useCallback(() => rec.current?.stop(), []);
+  }, [onText, startNative]);
+  const stop = useCallback(() => { if (isNative) void SpeechRecognition.stop().catch(() => {}); else rec.current?.stop(); }, []);
   return { supported, listening, error, start, stop };
 }

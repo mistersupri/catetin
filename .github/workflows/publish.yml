@@ -2,6 +2,12 @@ name: Publish
 
 # Every push to main: run the full CI, then publish Docker images (api + web)
 # to GitHub Container Registry (ghcr.io/<owner>/<repo>-api|-web).
+#
+# Versioning is semver, taken from the root package.json "version".
+#   - New version (no vX.Y.Z git tag yet): images get X.Y.Z, X.Y, X and latest,
+#     then the git tag vX.Y.Z and a GitHub Release are created.
+#   - Same version as an existing tag: images only get sha-<short>, so a released
+#     version is never overwritten. Bump "version" to release again.
 on:
   push:
     branches: [main]
@@ -13,8 +19,26 @@ jobs:
   ci:
     uses: ./.github/workflows/ci.yml
 
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      release: ${{ steps.v.outputs.release }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if ! echo "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "package.json version '$version' is not X.Y.Z semver"; exit 1
+          fi
+          git fetch --tags --quiet
+          if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then release=false; else release=true; fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "release=$release" >> "$GITHUB_OUTPUT"
+
   publish:
-    needs: ci
+    needs: [ci, version]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -38,7 +62,10 @@ jobs:
         with:
           images: ghcr.io/${{ github.repository }}-${{ matrix.name }}
           tags: |
-            type=raw,value=latest
+            type=semver,pattern={{version}},value=${{ needs.version.outputs.version }},enable=${{ needs.version.outputs.release }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ needs.version.outputs.version }},enable=${{ needs.version.outputs.release }}
+            type=semver,pattern={{major}},value=${{ needs.version.outputs.version }},enable=${{ needs.version.outputs.release }}
+            type=raw,value=latest,enable=${{ needs.version.outputs.release }}
             type=sha,format=short
       - uses: docker/build-push-action@v6
         with:
@@ -49,3 +76,51 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=${{ matrix.name }}
           cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+
+  apk:
+    needs: [ci, version]
+    if: needs.version.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Accept Android SDK licenses (SDK is preinstalled on ubuntu runners)
+        run: yes | "$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | head -1)" --licenses > /dev/null || true
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @catetin/web android:apk
+        env:
+          VITE_API_URL: ${{ vars.CATETIN_API_URL }}
+      - run: cp apps/web/android/app/build/outputs/apk/debug/app-debug.apk catetin-${{ needs.version.outputs.version }}.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: catetin-${{ needs.version.outputs.version }}.apk
+
+  release:
+    needs: [version, publish, apk]
+    if: needs.version.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
+      - name: Tag and create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          gh release create "v$VERSION" --target "$GITHUB_SHA" --title "v$VERSION" --generate-notes \
+            --notes "Docker images: ghcr.io/${GITHUB_REPOSITORY}-api:$VERSION, ghcr.io/${GITHUB_REPOSITORY}-web:$VERSION. Android: catetin-$VERSION.apk (debug-signed, install manually)." \
+            "catetin-$VERSION.apk"

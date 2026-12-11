@@ -35,3 +35,28 @@ jobs:
             e2e/screenshots
             e2e/playwright-report
           retention-days: 14
+
+  android:
+    # Builds the Android app (Capacitor) so native code (Java plugin, manifest) is compiled on every change.
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Accept Android SDK licenses (SDK is preinstalled on ubuntu runners)
+        run: yes | "$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | head -1)" --licenses > /dev/null || true
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @catetin/web android:apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: catetin-debug-apk
+          path: apps/web/android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14

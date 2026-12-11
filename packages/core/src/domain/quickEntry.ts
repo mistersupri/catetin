@@ -80,3 +80,27 @@ export function streakDays(dates: Iterable<string>, today: string): number {
   while (set.has(new Date(cursor).toISOString().slice(0, 10))) { n++; cursor -= dayMs; }
   return n;
 }
+
+const NOTIF_AMOUNT = /rp\.?\s*(\d{1,3}(?:[.,]\d{3})+|\d+)(?:[.,]\d{1,2})?(?![\d])/gi;
+const NOTIF_INCOME = /\b(diterima|menerima|terima|transfer masuk|dana masuk|saldo masuk|top ?up berhasil|cashback|refund|pengembalian dana|kredit)\b/i;
+const NOTIF_EXPENSE = /\b(pembayaran|membayar|dibayar|bayar|pembelian|belanja|transfer keluar|transfer ke|kirim|dikirim|debit|penarikan|tarik tunai|transaksi (?:berhasil|di)|purchase)\b/i;
+
+/**
+ * Reads a bank / e-wallet push notification into a draft entry. Returns null unless both an
+ * amount ("Rp 25.000") and a clear direction (masuk/keluar) are present: no guessing.
+ */
+export function parseNotification(title: string, body: string, categories: Category[]): QuickEntry | null {
+  const text = `${title}. ${body}`.replace(/\s+/g, ' ').trim();
+  let amount = 0;
+  for (const m of text.matchAll(NOTIF_AMOUNT)) {
+    const v = Number(m[1]!.replace(/[.,]/g, ''));
+    if (Number.isFinite(v) && v > amount) amount = v; // balance lines are usually smaller or labelled; take the largest
+  }
+  if (amount <= 0) return null;
+  const income = NOTIF_INCOME.test(text);
+  const expense = NOTIF_EXPENSE.test(text);
+  if (income === expense) return null; // neither or both: ambiguous
+  const type: TransactionType = income ? 'income' : 'expense';
+  const guess = parseQuickEntry(text, categories);
+  return { type, amount, categoryId: guess.type === type ? guess.categoryId : null, note: (title || body).slice(0, 80) };
+}

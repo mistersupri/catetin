@@ -52,7 +52,7 @@ describe('dates & money', () => {
   });
 });
 
-import { parseAmount, parseQuickEntry, streakDays } from './quickEntry.js';
+import { parseAmount, parseNotification, parseQuickEntry, streakDays } from './quickEntry.js';
 
 describe('quick entry parser', () => {
   const cats = [
@@ -73,5 +73,21 @@ describe('quick entry parser', () => {
     expect(streakDays(['2026-12-07', '2026-12-08', '2026-12-05'], '2026-12-08')).toBe(2);
     expect(streakDays(['2026-12-07'], '2026-12-08')).toBe(1);
     expect(streakDays(['2026-12-05'], '2026-12-08')).toBe(0);
+  });
+});
+
+describe('notification parser', () => {
+  const cats = [
+    { id: 'food', spaceId: 's', name: 'Makan & Minum', type: 'expense', icon: 'x' },
+    { id: 'sal', spaceId: 's', name: 'Gaji', type: 'income', icon: 'x' },
+  ] as never[];
+  it('reads payments and incoming transfers', () => {
+    expect(parseNotification('GoPay', 'Pembayaran GoFood Rp45.000 berhasil', cats)).toMatchObject({ type: 'expense', amount: 45000, categoryId: 'food' });
+    expect(parseNotification('BCA mobile', 'Transfer masuk Rp 1.250.000,00 dari BUDI', cats)).toMatchObject({ type: 'income', amount: 1_250_000 });
+  });
+  it('refuses ambiguous or amount-less notifications', () => {
+    expect(parseNotification('Promo', 'Diskon sampai Rp50.000 untukmu', cats)).toBeNull();
+    expect(parseNotification('Bank', 'Transfer masuk dan pembayaran Rp10.000', cats)).toBeNull();
+    expect(parseNotification('Bank', 'Pembayaran berhasil', cats)).toBeNull();
   });
 });
