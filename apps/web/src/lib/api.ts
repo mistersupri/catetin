@@ -3,7 +3,9 @@ import type {
   ScannedReceipt, Space, TransactionType, TransactionView, WalletType, WalletView,
 } from '@catetin/core';
 
-const BASE = (import.meta.env.VITE_API_URL ?? '') + '/api/v1';
+import { serverUrl } from './platform';
+
+const base = () => serverUrl.get() + '/api/v1';
 const TOKEN_KEY = 'catetin.token';
 
 export const tokenStore = {
@@ -25,7 +27,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   const token = tokenStore.get();
   let res: Response;
   try {
-    res = await fetch(BASE + path, {
+    res = await fetch(base() + path, {
       method,
       headers: {
         ...(body !== undefined ? { 'content-type': 'application/json' } : {}),

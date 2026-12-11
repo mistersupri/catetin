@@ -1,6 +1,8 @@
 import { ChevronRight, HandCoins, LineChart, LogOut, ReceiptText, Target, TrendingUp, Users, Wallet } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Button, Card, IconTile, PageHeader } from '../components/kit';
+import { ServerField } from '../components/ServerField';
+import { isNative } from '../lib/platform';
 import { useSession } from '../lib/session';
 
 const links = [
@@ -35,6 +37,7 @@ export function AccountPage() {
           ))}
         </ul>
       </Card>
+      {isNative && <Card><ServerField /></Card>}
       <Button variant="destructive" shape="pill" className="w-full" onClick={logout}><LogOut size={18} aria-hidden /> Keluar</Button>
     </div>
   );

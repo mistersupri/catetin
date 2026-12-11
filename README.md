@@ -48,3 +48,29 @@ Butuh Node ≥ 22.13 (memakai `node:sqlite` bawaan).
 - `ci.yml`: typecheck, test, build, e2e pada pull request.
 - `publish.yml`: setiap push ke `main` menjalankan CI lalu mem-publish image Docker `ghcr.io/<owner>/<repo>-api` dan `-web` (tag `latest` + SHA).
 - Deploy lokal: `JWT_SECRET=... docker compose up --build` → http://localhost:8080
+
+
+## Versi (semver)
+
+Versi rilis = `version` di `package.json` root (format `X.Y.Z`). Saat push ke `main`:
+
+- Versi baru (tag `vX.Y.Z` belum ada): image Docker diberi tag `X.Y.Z`, `X.Y`, `X`, `latest`, lalu tag git `vX.Y.Z` dan GitHub Release dibuat, lengkap dengan APK Android.
+- Versi sama dengan tag yang sudah ada: image hanya diberi tag `sha-<commit>`, jadi versi yang sudah dirilis tidak tertimpa.
+
+Untuk merilis lagi, naikkan `version` (mis. `pnpm version minor --no-git-tag-version`). Versi aplikasi Android (`versionName`) mengikuti angka yang sama.
+
+## Android
+
+Aplikasi Android memakai Capacitor, membungkus web app yang sama (`apps/web`).
+
+```bash
+# butuh JDK 21 dan Android SDK (platform 36); set ANDROID_HOME
+pnpm --filter @catetin/web android:apk   # hasil: apps/web/android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+- **Alamat server**: di aplikasi, isi alamat server Catetin (wajib `https://`) di halaman masuk/daftar. Atau bangun dengan `VITE_API_URL=https://...` supaya sudah terisi.
+- **Foto struk**: memakai kamera HP, dibaca oleh server (butuh `GEMINI_API_KEY`).
+- **Bicara**: memakai pengenal suara Android (id-ID).
+- **Dari notifikasi**: setelah kamu memberi izin "akses notifikasi", Catetin membaca notifikasi pembayaran dari aplikasi bank/e-wallet yang dikenal (daftar di `NotificationStore.java`), lalu menyiapkan draft catatan. Teksnya hanya disimpan di HP (maksimal 7 hari) dan tidak dikirim ke server.
+- Tombol back menutup sheet yang terbuka dulu, lalu mundur satu halaman, lalu keluar dari aplikasi.
+- APK dari CI/rilis ditandatangani dengan kunci debug, cukup untuk dipasang manual. Untuk Play Store perlu keystore rilis sendiri.

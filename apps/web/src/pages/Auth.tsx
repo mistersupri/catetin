@@ -1,6 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { ServerField } from '../components/ServerField';
 import { Wordmark } from '../components/Layout';
 import { Button, ErrorNote, Field, Input } from '../components/kit';
 import { api } from '../lib/api';
@@ -17,6 +18,7 @@ function Shell({ title, subtitle, children, footer }: { title: string; subtitle:
         </div>
         <div className="rounded-3xl border bg-card p-6">{children}</div>
         <p className="mt-5 text-center text-sm text-muted-foreground">{footer}</p>
+        <div className="mt-6"><ServerField /></div>
       </div>
     </div>
   );
