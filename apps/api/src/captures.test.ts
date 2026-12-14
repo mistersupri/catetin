@@ -8,7 +8,7 @@ import { GoogleGmailClient } from './infrastructure/gmail/clients.js';
 
 const config: Config = {
   port: 0, host: '127.0.0.1', databaseFile: ':memory:', jwtSecret: 'test', corsOrigin: true,
-  marketProvider: 'simulated', marketFallback: 'none', authRateLimit: 1000,
+  marketProvider: 'simulated', marketFallback: 'none', antamSellUrl: '', antamBuybackUrl: '', telegramBotToken: null, telegramBotUsername: '', telegramWebhookSecret: 'hook-secret', telegramProvider: 'off', authRateLimit: 1000,
   geminiApiKey: null, geminiModel: 'x', receiptProvider: 'none',
   googleClientId: null, googleClientSecret: null, publicApiUrl: 'http://api.test', webUrl: 'http://web.test',
   gmailProvider: 'simulated', gmailSyncMinutes: 0, encryptionKey: 'test', trustProxy: false,

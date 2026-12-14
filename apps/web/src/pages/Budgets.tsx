@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChartPie, Trash2 } from 'lucide-react';
 import { useState } from 'react';
-import { Button, Card, EmptyState, ErrorNote, IconTile, Field, Money, MoneyInput, MonthNav, PageHeader, ProgressBar, Select, Sheet, Spinner } from '../components/kit';
+import { Button, Card, EmptyState, IconTile, Money, MonthNav, PageHeader, ProgressBar, Spinner } from '../components/kit';
+import { BudgetWizard } from '../features/budgets/BudgetWizard';
 import { api } from '../lib/api';
 import { iconByName } from '../lib/icons';
 import { currentMonth, formatRupiah, monthLabel, shiftMonth } from '../lib/format';
@@ -12,17 +13,11 @@ export function BudgetsPage() {
   const qc = useQueryClient();
   const [month, setMonth] = useState(currentMonth());
   const [open, setOpen] = useState(false);
-  const [categoryId, setCategoryId] = useState('');
-  const [amount, setAmount] = useState(0);
 
   const budgets = useQuery({ queryKey: ['budgets', space.id, month], queryFn: () => api.budgets(space.id, month) });
   const cats = useQuery({ queryKey: ['categories', space.id], queryFn: () => api.categories(space.id) });
   const expenseCats = (cats.data?.categories ?? []).filter((c) => c.type === 'expense');
 
-  const save = useMutation({
-    mutationFn: () => api.setBudget(space.id, { categoryId, amount }),
-    onSuccess: async () => { await qc.invalidateQueries(); setOpen(false); setAmount(0); setCategoryId(''); },
-  });
   const remove = useMutation({ mutationFn: (id: string) => api.deleteBudget(space.id, id), onSuccess: () => qc.invalidateQueries() });
 
   const b = budgets.data;
@@ -49,7 +44,7 @@ export function BudgetsPage() {
                     <IconTile icon={iconByName(i.categoryIcon)} />
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-bold">{i.categoryName}</p>
-                      <p className="num text-xs text-muted-foreground">{formatRupiah(i.spent)} / {formatRupiah(i.amount)}</p>
+                      <p className="num text-xs text-muted-foreground">{formatRupiah(i.spent)} / {formatRupiah(i.limit)}{i.carried !== 0 && <span className="text-muted-foreground"> · {i.carried > 0 ? '+' : '−'}{formatRupiah(Math.abs(i.carried))} dari bulan lalu</span>}</p>
                     </div>
                     <button aria-label={`Hapus anggaran ${i.categoryName}`} onClick={() => remove.mutate(i.id)} className="grid size-9 shrink-0 place-items-center rounded-lg text-muted-foreground hover:hover:bg-destructive/10 hover:text-destructive"><Trash2 size={16} /></button>
                   </div>
@@ -63,21 +58,7 @@ export function BudgetsPage() {
           </ul>
         </>
       )}
-      <Sheet open={open} onClose={() => setOpen(false)} title="Atur anggaran">
-        <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
-          <Field label="Kategori">
-            {(id) => (
-              <Select id={id} value={categoryId} onChange={(e) => setCategoryId(e.target.value)} required>
-                <option value="">Pilih kategori…</option>
-                {expenseCats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </Select>
-            )}
-          </Field>
-          <Field label="Batas per bulan">{(id) => <MoneyInput id={id} value={amount} onChange={setAmount} />}</Field>
-          <ErrorNote error={save.error} />
-          <Button type="submit" size="lg" shape="pill" className="w-full" disabled={!categoryId || amount <= 0 || save.isPending}>Simpan anggaran</Button>
-        </form>
-      </Sheet>
+      <BudgetWizard open={open} onClose={() => setOpen(false)} categories={expenseCats} />
     </div>
   );
 }

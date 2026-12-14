@@ -1,3 +1,4 @@
+import { SimulatedTelegramClient } from './infrastructure/telegram/client.js';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { buildContainer, type Container } from './composition.js';
@@ -6,7 +7,7 @@ import type { Config } from './config.js';
 
 const config: Config = {
   port: 0, host: '127.0.0.1', databaseFile: ':memory:', jwtSecret: 'test', corsOrigin: true,
-  marketProvider: 'simulated', marketFallback: 'none', authRateLimit: 1000,
+  marketProvider: 'simulated', marketFallback: 'none', antamSellUrl: '', antamBuybackUrl: '', telegramBotToken: null, telegramBotUsername: '', telegramWebhookSecret: 'hook-secret', telegramProvider: 'off', authRateLimit: 1000,
   geminiApiKey: null, geminiModel: 'x', receiptProvider: 'none',
   googleClientId: null, googleClientSecret: null, publicApiUrl: 'http://localhost', webUrl: '', gmailProvider: 'none', gmailSyncMinutes: 0, encryptionKey: 'test', trustProxy: false,
 };
@@ -152,7 +153,196 @@ describe('goals', () => {
   });
 });
 
+describe('budget wizard options', () => {
+  it('carries leftovers, limits a budget to a period and suggests limits from history', async () => {
+    const { token, personal } = await signup('Ani');
+    const base = `/api/v1/spaces/${personal}`;
+    const wallet = (await call('GET', `${base}/wallets`, token)).body.wallets[0].id;
+    const cats = (await call('GET', `${base}/categories`, token)).body.categories as any[];
+    const food = cats.find((c) => c.type === 'expense');
+    const spend = (date: string, amount: number) => call('POST', `${base}/transactions`, token, { type: 'expense', amount, walletId: wallet, categoryId: food.id, date });
+    await spend('2026-09-10', 100_000); await spend('2026-10-10', 400_000); await spend('2026-11-10', 700_000); await spend('2026-12-05', 300_000);
+    await call('POST', `${base}/transactions`, token, { type: 'income', amount: 6_000_000, walletId: wallet, date: '2026-11-01', categoryId: cats.find((c) => c.type === 'income').id });
+
+    const s = (await call('GET', `${base}/budgets/suggest?categoryId=${food.id}&month=2026-12`, token)).body;
+    expect(s).toEqual({ lastMonth: 700_000, average: 400_000, averageIncome: 2_000_000 });
+
+    // carry: November left 300.000 of 1.000.000 -> December limit 1.300.000
+    await call('PUT', `${base}/budgets`, token, { categoryId: food.id, amount: 1_000_000, rollover: 'carry', startMonth: '2026-10' });
+    let b = (await call('GET', `${base}/budgets?month=2026-12`, token)).body;
+    expect(b.items[0]).toMatchObject({ amount: 1_000_000, carried: 300_000, limit: 1_300_000, spent: 300_000, remaining: 1_000_000 });
+    expect(b.totalBudget).toBe(1_300_000);
+    // October is the first month: nothing carried in, but it is active
+    expect((await call('GET', `${base}/budgets?month=2026-10`, token)).body.items[0]).toMatchObject({ carried: 0, limit: 1_000_000 });
+    // September is before the start: no budget
+    expect((await call('GET', `${base}/budgets?month=2026-09`, token)).body.items).toHaveLength(0);
+
+    // overspend deducted when carry_net: 800.000 limit, November spent 700.000 -> carry +100.000; with 500.000 limit -> -200.000
+    await call('PUT', `${base}/budgets`, token, { categoryId: food.id, amount: 500_000, rollover: 'carry_net', startMonth: '2026-10' });
+    b = (await call('GET', `${base}/budgets?month=2026-12`, token)).body;
+    expect(b.items[0]).toMatchObject({ carried: -200_000, limit: 300_000, remaining: 0 });
+
+    // period: only until November
+    await call('PUT', `${base}/budgets`, token, { categoryId: food.id, amount: 500_000, startMonth: '2026-10', endMonth: '2026-11' });
+    expect((await call('GET', `${base}/budgets?month=2026-12`, token)).body.items).toHaveLength(0);
+    expect((await call('GET', `${base}/budgets?month=2026-11`, token)).body.items).toHaveLength(1);
+    expect((await call('PUT', `${base}/budgets`, token, { categoryId: food.id, amount: 1, startMonth: '2026-11', endMonth: '2026-10' })).status).toBe(400);
+    expect((await call('PUT', `${base}/budgets`, token, { categoryId: food.id, amount: 1, rollover: 'bogus' })).status).toBe(400);
+  });
+});
+
+describe('import and categorising', () => {
+  it('imports rows idempotently, lists them as uncategorised and categorises them', async () => {
+    const { token, personal } = await signup('Ani');
+    const base = `/api/v1/spaces/${personal}`;
+    const wallet = (await call('GET', `${base}/wallets`, token)).body.wallets[0].id;
+    const cats = (await call('GET', `${base}/categories`, token)).body.categories as any[];
+    const rows = [
+      { date: '2026-12-01', type: 'expense', amount: 25_000, note: 'Kopi' },
+      { date: '2026-12-01', type: 'expense', amount: 25_000, note: 'Kopi' }, // a genuine second coffee
+      { date: '2026-12-02', type: 'income', amount: 1_000_000, note: 'Transfer masuk' },
+    ];
+    expect((await call('POST', `${base}/transactions/import`, token, { walletId: wallet, rows })).body).toEqual({ added: 3, duplicates: 0 });
+    expect((await call('POST', `${base}/transactions/import`, token, { walletId: wallet, rows })).body).toEqual({ added: 0, duplicates: 3 });
+
+    const un = (await call('GET', `${base}/transactions/uncategorized`, token)).body;
+    expect(un.count).toBe(3);
+    expect(un.total).toBe(1_050_000);
+    const expense = cats.find((c) => c.type === 'expense'), income = cats.find((c) => c.type === 'income');
+    const coffee = un.items.find((t: any) => t.type === 'expense');
+    expect((await call('PUT', `${base}/transactions/${coffee.id}/category`, token, { categoryId: income.id })).status).toBe(400); // wrong kind
+    expect((await call('PUT', `${base}/transactions/${coffee.id}/category`, token, { categoryId: expense.id })).status).toBe(200);
+    expect((await call('GET', `${base}/transactions/uncategorized`, token)).body.count).toBe(2);
+    // balances include imported rows
+    expect((await call('GET', `${base}/wallets`, token)).body.wallets[0].balance).toBe(1_000_000 - 50_000);
+
+    expect((await call('POST', `${base}/transactions/import`, token, { walletId: wallet, rows: [] })).status).toBe(400);
+    expect((await call('POST', `${base}/transactions/import`, token, { walletId: wallet, rows: [{ date: '2026-12-01', type: 'expense', amount: 0, note: '' }] })).status).toBe(400);
+    const other = await signup('Budi');
+    expect((await call('POST', `${base}/transactions/import`, other.token, { walletId: wallet, rows })).status).toBe(403);
+  });
+});
+
+describe('telegram bot', () => {
+  it('links a chat with a one-time code and turns messages into inbox captures', async () => {
+    const bot = new SimulatedTelegramClient('catetin_test_bot');
+    const c = buildContainer({ ...config, telegramProvider: 'simulated' }, { telegram: bot });
+    const s = buildServer(c, config);
+    const hit = async (method: string, url: string, token?: string, payload?: unknown, headers: Record<string, string> = {}) => {
+      const res = await s.inject({ method: method as 'GET', url, payload: payload as object, headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...headers } });
+      return { status: res.statusCode, body: res.body ? JSON.parse(res.body) : null };
+    };
+    const reg = (await hit('POST', '/api/v1/auth/register', undefined, { name: 'Ani', email: 'ani@example.com', password: 'password123' })).body;
+    const space = (await hit('GET', '/api/v1/spaces', reg.token)).body.spaces[0].id as string;
+    const base = `/api/v1/spaces/${space}`;
+    const hook = '/api/v1/telegram/webhook/hook-secret';
+    const say = (update_id: number, text: string, chat = 555) => hit('POST', hook, undefined, { update_id, message: { message_id: update_id, date: Math.floor(Date.now() / 1000), chat: { id: chat, type: 'private' }, text } });
+
+    expect((await hit('GET', `${base}/telegram`, reg.token)).body).toMatchObject({ available: true, botUsername: 'catetin_test_bot', linked: false });
+    expect((await hit('POST', '/api/v1/telegram/webhook/wrong', undefined, { update_id: 1 })).status).toBe(404);
+    expect((await hit('POST', hook, undefined, { update_id: 1 }, { 'x-telegram-bot-api-secret-token': 'wrong' })).status).toBe(404);
+
+    // not linked yet: the bot explains and records nothing
+    await say(1, 'kopi 18rb');
+    expect(bot.sent.at(-1)!.text).toContain('belum terhubung');
+    expect((await hit('GET', `${base}/captures?status=pending`, reg.token)).body.items ?? (await hit('GET', `${base}/captures?status=pending`, reg.token)).body.captures).toHaveLength(0);
+
+    // wrong code, then the right code (works once)
+    await say(2, '/start SALAHSAL');
+    expect(bot.sent.at(-1)!.text).toContain('tidak ditemukan');
+    const { code } = (await hit('POST', `${base}/telegram/code`, reg.token)).body;
+    await say(3, `/start ${code}`);
+    expect(bot.sent.at(-1)!.text).toContain('Terhubung');
+    await say(4, `/start ${code}`, 999);
+    expect(bot.sent.at(-1)!.text).toContain('tidak ditemukan');
+    expect((await hit('GET', `${base}/telegram`, reg.token)).body.linked).toBe(true);
+
+    // a message becomes a pending capture, once even if Telegram retries it
+    await say(5, 'kopi 18rb');
+    await say(5, 'kopi 18rb');
+    expect(bot.sent.filter((m) => m.text.startsWith('Tercatat')).length).toBe(1);
+    expect(bot.sent.at(-1)!.text).toContain('sudah pernah diproses');
+    const list = await hit('GET', `${base}/captures?status=pending`, reg.token);
+    const items = (list.body.items ?? list.body.captures) as any[];
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ source: 'telegram', type: 'expense', amount: 18_000 });
+    await say(6, 'halo apa kabar');
+    expect(bot.sent.at(-1)!.text).toContain('tidak terbaca');
+
+    expect((await hit('DELETE', `${base}/telegram`, reg.token)).status).toBe(204);
+    await say(7, 'bensin 50rb');
+    expect(bot.sent.at(-1)!.text).toContain('belum terhubung');
+    await s.close(); c.close();
+  });
+
+  it('is unavailable when the bot is not configured', async () => {
+    const { token, personal } = await signup('Ani');
+    expect((await call('GET', `/api/v1/spaces/${personal}/telegram`, token)).body).toMatchObject({ available: false, linked: false });
+    expect((await call('POST', `/api/v1/spaces/${personal}/telegram/code`, token)).status).toBe(409);
+  });
+});
+
+describe('reminders', () => {
+  it('lists reminders and dated debts together, repeats monthly bills, and is private to members', async () => {
+    const { token, personal } = await signup('Ani');
+    const base = `/api/v1/spaces/${personal}`;
+    const today = (await call('GET', `${base}/reminders`, token)).body.today as string;
+    const plus = (n: number) => new Date(Date.parse(`${today}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
+    const bill = (await call('POST', `${base}/reminders`, token, { kind: 'tagihan', title: 'Listrik', amount: 450_000, dueDate: plus(2), repeat: 'monthly' })).body.reminder;
+    await call('POST', `${base}/reminders`, token, { kind: 'lainnya', title: 'Pajak motor', dueDate: plus(30) });
+    await call('POST', `${base}/reminders`, token, { kind: 'tagihan', title: 'Internet', dueDate: plus(-1) });
+    await call('POST', `${base}/debts`, token, { kind: 'hutang', person: 'Budi', amount: 500_000, dueDate: plus(1) });
+    await call('POST', `${base}/debts`, token, { kind: 'piutang', person: 'Sari', amount: 100_000 }); // no date: not a reminder
+
+    const list = (await call('GET', `${base}/reminders`, token)).body;
+    expect(list.items.map((i: any) => [i.title, i.status])).toEqual([
+      ['Internet', 'overdue'], ['Bayar hutang ke Budi', 'soon'], ['Listrik', 'soon'], ['Pajak motor', 'later'],
+    ]);
+    expect(list.dueCount).toBe(3);
+
+    // a repeating bill moves to next month instead of closing
+    const done = (await call('POST', `${base}/reminders/${bill.id}/done`, token)).body.reminder;
+    expect(done.doneAt).toBeNull();
+    expect(done.dueDate > bill.dueDate).toBe(true);
+    // a one-off reminder closes
+    const internet = list.items.find((i: any) => i.title === 'Internet');
+    await call('POST', `${base}/reminders/${internet.id}/done`, token);
+    expect((await call('GET', `${base}/reminders`, token)).body.items.map((i: any) => i.title)).not.toContain('Internet');
+
+    // a paid debt drops out
+    const debt = list.items.find((i: any) => i.source === 'debt');
+    await call('POST', `${base}/debts/${debt.id}/pay`, token, { amount: 500_000 });
+    expect((await call('GET', `${base}/reminders`, token)).body.items.map((i: any) => i.title)).not.toContain('Bayar hutang ke Budi');
+
+    expect((await call('POST', `${base}/reminders`, token, { kind: 'tagihan', title: '  ', dueDate: plus(1) })).status).toBe(400);
+    expect((await call('POST', `${base}/reminders`, token, { kind: 'tagihan', title: 'x', dueDate: plus(1), remindDaysBefore: 99 })).status).toBe(400);
+    const other = await signup('Budi');
+    expect((await call('GET', `${base}/reminders`, other.token)).status).toBe(403);
+    expect((await call('DELETE', `${base}/reminders/${bill.id}`, token)).status).toBe(204);
+  });
+});
+
 describe('investments', () => {
+  it('serves the instrument catalog and tracks bonds with a manual price', async () => {
+    const { token, personal } = await signup('Ani');
+    const base = `/api/v1/spaces/${personal}`;
+    const cat = (await call('GET', '/api/v1/market/instruments?kind=stock&q=bbca', token)).body.items;
+    expect(cat[0]).toMatchObject({ symbol: 'BBCA', kind: 'stock' });
+    expect((await call('GET', '/api/v1/market/instruments?kind=gold&q=', token)).status).toBe(400);
+    const gold = (await call('GET', '/api/v1/market/gold', token)).body;
+    expect(gold.antam).toBeNull(); // simulated mode never invents an Antam price
+    expect(gold.global).toMatchObject({ source: 'simulated' });
+    for (const kind of ['sbn', 'fr', 'bond']) {
+      const r = await call('POST', `${base}/holdings`, token, { kind, symbol: kind === 'fr' ? 'FR0096' : kind === 'sbn' ? 'ORI026' : 'ABCD01', name: 'Seri', quantity: 10, price: 1_000_000, date: '2026-12-01' });
+      expect(r.status).toBe(201);
+      expect((await call('PUT', `${base}/holdings/${r.body.holding.id}/price`, token, { price: 1_010_000 })).status).toBe(200);
+    }
+    const pf = (await call('GET', `${base}/portfolio`, token)).body;
+    expect(pf.holdings).toHaveLength(3);
+    expect(pf.holdings.every((h: any) => h.priceSource === 'manual' && h.value === 10_100_000)).toBe(true);
+  });
+
   it('buys, averages, sells and values holdings with market quotes', async () => {
     const { token, personal } = await signup('Ani');
     const base = `/api/v1/spaces/${personal}`;

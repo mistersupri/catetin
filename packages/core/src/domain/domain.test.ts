@@ -3,7 +3,8 @@ import { applyBuy, applySell, summarizePortfolio, toHoldingView } from './portfo
 import { budgetStatus } from './budget.js';
 import { daysInMonth, monthRange } from './dates.js';
 import { assertPositiveInt, formatRupiah } from './money.js';
-import type { Category, Holding } from './entities.js';
+import type { Budget, Category, Holding } from './entities.js';
+import { budgetActive, carriedIn } from './budget.js';
 
 describe('portfolio math', () => {
   it('averages cost on buy', () => {
@@ -29,13 +30,37 @@ describe('portfolio math', () => {
 
 describe('budget status', () => {
   const cat: Category = { id: 'c', spaceId: 's', name: 'Makan', type: 'expense', icon: '🍜' };
-  const b = { id: 'b', spaceId: 's', categoryId: 'c', amount: 1000 };
+  const b: Budget = { id: 'b', spaceId: 's', categoryId: 'c', amount: 1000, rollover: 'none', startMonth: null, endMonth: null };
   it.each([
     [100, 'ok'],
     [800, 'warning'],
     [1001, 'over'],
   ])('spent %i is %s', (spent, level) => {
     expect(budgetStatus(b, cat, spent).level).toBe(level);
+  });
+});
+
+describe('budget rollover and period', () => {
+  const base: Budget = { id: 'b', spaceId: 's', categoryId: 'c', amount: 1000, rollover: 'carry', startMonth: '2026-10', endMonth: null };
+  const cat: Category = { id: 'c', spaceId: 's', name: 'Makan', type: 'expense', icon: 'utensils' };
+  it('carries only what was left, or also the overspend, from last month', () => {
+    expect(carriedIn(base, '2026-12', 400)).toBe(600);
+    expect(carriedIn(base, '2026-12', 1500)).toBe(0);
+    expect(carriedIn({ ...base, rollover: 'carry_net' }, '2026-12', 1500)).toBe(-500);
+    expect(carriedIn({ ...base, rollover: 'none' }, '2026-12', 400)).toBe(0);
+  });
+  it('does not carry from before the budget existed, across the year end, or outside its period', () => {
+    expect(carriedIn(base, '2026-10', 0)).toBe(0); // September had no budget
+    expect(carriedIn({ ...base, startMonth: '2025-12' }, '2026-01', 100)).toBe(900);
+    expect(carriedIn({ ...base, startMonth: '2026-10', endMonth: '2026-10' }, '2026-12', 0)).toBe(0);
+    expect(budgetActive({ startMonth: '2026-10', endMonth: '2026-11' }, '2026-12')).toBe(false);
+    expect(budgetActive({ startMonth: null, endMonth: null }, '2020-01')).toBe(true);
+  });
+  it('shows the carried amount in the limit and never lets the limit go below zero', () => {
+    const s = budgetStatus(base, cat, 300, 600);
+    expect([s.limit, s.remaining]).toEqual([1600, 1300]);
+    expect(budgetStatus(base, cat, 0, -5000).limit).toBe(0);
+    expect(budgetStatus(base, cat, 10, -5000).level).toBe('over');
   });
 });
 
@@ -135,5 +160,89 @@ describe('duplicate detection', () => {
     const mk = (id: string, status: 'pending' | 'duplicate', createdAt: string) => ({ ...base, id, status, createdAt, source: 'notification' as const, occurredAt: t(0) });
     const found = findOriginal({ ...base, source: 'gmail', occurredAt: t(2) }, [mk('late', 'pending', '2026-12-14T05:02:00Z'), mk('dup', 'duplicate', '2026-12-14T05:00:00Z'), mk('first', 'pending', '2026-12-14T05:01:00Z')]);
     expect(found?.id).toBe('first');
+  });
+});
+
+import { daysBetween, nextDueDate, reminderStatus, todayWib } from './reminders.js';
+
+describe('reminders', () => {
+  it('computes the next due date, clamping to month end', () => {
+    expect(nextDueDate('2026-01-31', 'monthly')).toBe('2026-02-28');
+    expect(nextDueDate('2028-01-31', 'monthly')).toBe('2028-02-29');
+    expect(nextDueDate('2026-12-15', 'monthly')).toBe('2027-01-15');
+    expect(nextDueDate('2028-02-29', 'yearly')).toBe('2029-02-28');
+    expect(nextDueDate('2026-12-28', 'weekly')).toBe('2027-01-04');
+    expect(nextDueDate('2026-12-15', 'none')).toBe('2026-12-15');
+  });
+  it('counts days and classifies urgency', () => {
+    expect(daysBetween('2026-12-14', '2026-12-17')).toBe(3);
+    expect(daysBetween('2026-12-14', '2026-12-10')).toBe(-4);
+    expect(reminderStatus(-1, 3)).toBe('overdue');
+    expect(reminderStatus(0, 3)).toBe('today');
+    expect(reminderStatus(3, 3)).toBe('soon');
+    expect(reminderStatus(4, 3)).toBe('later');
+  });
+  it('uses the Indonesian calendar day for today', () => {
+    expect(todayWib(new Date('2026-12-14T20:00:00Z'))).toBe('2026-12-15'); // 03:00 WIB next day
+    expect(todayWib(new Date('2026-12-14T10:00:00Z'))).toBe('2026-12-14');
+  });
+});
+
+import { evalAmount } from './calc.js';
+describe('keypad calculator', () => {
+  it('evaluates with precedence and rounds to whole Rupiah', () => {
+    expect(evalAmount('12500+3000×2')).toBe(18500);
+    expect(evalAmount('100000-25000')).toBe(75000);
+    expect(evalAmount('90000÷3')).toBe(30000);
+    expect(evalAmount('10000÷3')).toBe(3333);
+    expect(evalAmount('2+3*4-1')).toBe(13);
+  });
+  it('rejects incomplete, zero-divide and non-positive expressions', () => {
+    for (const bad of ['', '12+', '+5', '5÷0', '5-5', '5-9', '1..2', 'abc']) expect(evalAmount(bad)).toBeNull();
+  });
+});
+
+import { guessMapping, parseMoney, parseCsv, parseDate, rowsToDrafts, stableHash } from './csvImport.js';
+describe('csv import', () => {
+  it('parses quoted CSV with different separators', () => {
+    expect(parseCsv('a;b;c\n1;"x;y";3\n')).toEqual([['a', 'b', 'c'], ['1', 'x;y', '3']]);
+    expect(parseCsv('﻿Tanggal,Ket\r\n05/12/2026,"Beli ""kopi"""\r\n')).toEqual([['Tanggal', 'Ket'], ['05/12/2026', 'Beli "kopi"']]);
+    expect(parseCsv('a\tb\n1\t2')).toEqual([['a', 'b'], ['1', '2']]);
+  });
+  it('reads Indonesian and ISO dates, rejects impossible ones', () => {
+    expect(parseDate('2026-12-05')).toBe('2026-12-05');
+    expect(parseDate('05/12/2026')).toBe('2026-12-05');
+    expect(parseDate('5-12-26')).toBe('2026-12-05');
+    expect(parseDate('5 Des 2026')).toBe('2026-12-05');
+    expect(parseDate('2026-12-05 13:45:00')).toBe('2026-12-05');
+    expect(parseDate('31/02/2026')).toBeNull();
+    expect(parseDate('hari ini')).toBeNull();
+  });
+  it('reads amounts in common bank formats', () => {
+    expect(parseMoney('1.250.000,00')).toBe(1_250_000);
+    expect(parseMoney('1,250,000.00')).toBe(1_250_000);
+    expect(parseMoney('Rp 50.000')).toBe(50_000);
+    expect(parseMoney('-50000')).toBe(-50_000);
+    expect(parseMoney('(75.000)')).toBe(-75_000);
+    expect(parseMoney('50.000 DB')).toBe(-50_000);
+    expect(parseMoney('50.000 CR')).toBe(50_000);
+    expect(parseMoney('abc')).toBeNull();
+    expect(parseMoney('')).toBeNull();
+  });
+  it('maps signed and split layouts to drafts and counts skipped rows', () => {
+    const signed = parseCsv('Tanggal,Keterangan,Jumlah\n05/12/2026,Kopi,-25000\n06/12/2026,Gaji,5000000\nrusak,x,1\n07/12/2026,Nol,0');
+    const m = guessMapping(signed[0]!);
+    expect(m).toMatchObject({ amountMode: 'signed', amount: 2, description: 1, date: 0 });
+    expect(rowsToDrafts(signed.slice(1), m)).toEqual({ skipped: 2, drafts: [
+      { date: '2026-12-05', type: 'expense', amount: 25_000, note: 'Kopi' }, { date: '2026-12-06', type: 'income', amount: 5_000_000, note: 'Gaji' } ] });
+    const split = parseCsv('Tgl;Uraian;Debit;Kredit\n05/12/2026;Listrik;450.000,00;0,00\n06/12/2026;Transfer;0,00;1.000.000,00');
+    const sm = guessMapping(split[0]!);
+    expect(sm.amountMode).toBe('split');
+    expect(rowsToDrafts(split.slice(1), sm).drafts.map((d) => [d.type, d.amount])).toEqual([['expense', 450_000], ['income', 1_000_000]]);
+    expect(rowsToDrafts(signed.slice(1, 2), { ...m, positiveIsExpense: true }).drafts[0]!.type).toBe('income');
+  });
+  it('hashes the same input the same way', () => {
+    expect(stableHash('a|b')).toBe(stableHash('a|b'));
+    expect(stableHash('a|b')).not.toBe(stableHash('a|c'));
   });
 });

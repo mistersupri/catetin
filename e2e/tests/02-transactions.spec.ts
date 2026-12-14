@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { addTransaction, openManual, register, shot } from './helpers';
+import { pick, addTransaction, openManual, register, shot } from './helpers';
 
 test('catat pemasukan, pengeluaran, transfer; saldo dompet dan beranda ikut berubah', async ({ page }) => {
   await register(page, 'Rani');
@@ -10,7 +10,9 @@ test('catat pemasukan, pengeluaran, transfer; saldo dompet dan beranda ikut beru
   await page.getByRole('button', { name: '+ Dompet' }).click();
   const dlg = page.getByRole('dialog', { name: 'Dompet baru' });
   await dlg.getByLabel('Nama dompet').fill('BCA');
-  await dlg.getByLabel('Jenis').selectOption('bank');
+  await dlg.getByLabel('Jenis').click();
+  await shot(page, '29-select-dropdown');
+  await page.getByRole('option', { name: 'Rekening bank' }).click();
   await dlg.getByLabel('Saldo awal').fill('1000000');
   await expect(dlg.getByLabel('Saldo awal')).toHaveValue('1.000.000');
   await shot(page, '05-dompet-form');

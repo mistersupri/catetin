@@ -1,9 +1,10 @@
-import { ChevronLeft, ChevronRight, Eye, EyeOff, type LucideIcon } from 'lucide-react';
+import { Calculator as CalcIcon, ChevronLeft, ChevronRight, Eye, EyeOff, type LucideIcon } from 'lucide-react';
+import { evalAmount } from '@catetin/core';
 import { useId, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { NativeSelect } from '@/components/ui/native-select';
+import { Select } from '@/components/ui/select';
 import { Progress } from '@/components/ui/progress';
 import { Sheet as SheetRoot, SheetContent } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -14,7 +15,7 @@ import { formatRupiah } from '../lib/format';
 export { Button } from '@/components/ui/button';
 export { Card } from '@/components/ui/card';
 export { Input } from '@/components/ui/input';
-export { NativeSelect as Select } from '@/components/ui/native-select';
+export { Select };
 export { cn as cx };
 
 export function PageHeader({ title, subtitle, action, back }: { title: string; subtitle?: string; action?: ReactNode; back?: ReactNode }) {
@@ -44,20 +45,61 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
 }
 
 /** Rupiah input: shows thousands separators, reports an integer. `large` = the big "Rp0" amount style. */
+const KEYS: Array<{ k: string; label: string; aria?: string; tone?: 'op' | 'ok' }> = [
+  { k: 'C', label: 'C', aria: 'Hapus semua' }, { k: '÷', label: '÷', aria: 'Bagi', tone: 'op' }, { k: '×', label: '×', aria: 'Kali', tone: 'op' }, { k: '⌫', label: '⌫', aria: 'Hapus satu' },
+  { k: '7', label: '7' }, { k: '8', label: '8' }, { k: '9', label: '9' }, { k: '−', label: '−', aria: 'Kurang', tone: 'op' },
+  { k: '4', label: '4' }, { k: '5', label: '5' }, { k: '6', label: '6' }, { k: '+', label: '+', aria: 'Tambah', tone: 'op' },
+  { k: '1', label: '1' }, { k: '2', label: '2' }, { k: '3', label: '3' }, { k: '=', label: '=', aria: 'Hitung', tone: 'op' },
+  { k: '0', label: '0' }, { k: '00', label: '00' }, { k: '000', label: '000' }, { k: 'OK', label: 'OK', tone: 'ok' },
+];
+
+/** On-screen calculator for amounts: + − × ÷, quick zeros, and OK to use the result. */
+function Keypad({ value, onDone }: { value: number; onDone(n: number | null): void }) {
+  const [expr, setExpr] = useState(value ? String(value) : '');
+  const result = evalAmount(expr);
+  const press = (k: string) => {
+    if (k === 'C') setExpr('');
+    else if (k === '⌫') setExpr((e) => e.slice(0, -1));
+    else if (k === '=') { if (result !== null) setExpr(String(result)); }
+    else if (k === 'OK') onDone(result ?? (expr === '' ? 0 : null));
+    else if ('+−×÷'.includes(k)) setExpr((e) => (e === '' ? e : /[+−×÷]$/.test(e) ? e.slice(0, -1) + k : e + k));
+    else setExpr((e) => (e === '0' ? k.replace(/^0+/, '') : e + k));
+  };
+  const shown = expr.replace(/\d+/g, (n) => new Intl.NumberFormat('id-ID').format(Number(n)));
+  return (
+    <div className="mt-3 rounded-2xl bg-muted p-2.5" role="group" aria-label="Kalkulator nominal">
+      <p className="num mb-2 min-h-6 truncate px-1.5 text-right text-sm text-muted-foreground" aria-live="polite" data-testid="calc-expression">{shown || 'Ketik angka'}{result !== null && /[+−×÷]/.test(expr) ? ` = ${new Intl.NumberFormat('id-ID').format(result)}` : ''}</p>
+      <div className="grid grid-cols-4 gap-1.5">
+        {KEYS.map((x) => (
+          <button
+            key={x.k} type="button" aria-label={x.aria ?? x.label} onClick={() => press(x.k)}
+            className={cn('min-h-11 rounded-xl text-lg font-bold outline-none focus-visible:ring-3 focus-visible:ring-ring/40 active:scale-95', x.tone === 'ok' ? 'bg-primary text-primary-foreground' : x.tone === 'op' ? 'bg-secondary text-primary' : 'bg-background')}
+          >{x.label}</button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function MoneyInput({ value, onChange, id, large, ...rest }: {
   value: number; onChange(n: number): void; id?: string; large?: boolean;
 } & Omit<React.ComponentProps<'input'>, 'value' | 'onChange'>) {
   const text = value ? new Intl.NumberFormat('id-ID').format(value) : '';
   const parse = (s: string) => Number(s.replace(/\D/g, '')) || 0;
+  const [pad, setPad] = useState(false);
   if (large) {
     return (
-      <div className="flex items-baseline gap-2 border-b border-input pb-2 focus-within:border-primary">
-        <span className={cn('text-4xl font-extrabold', value ? 'text-foreground' : 'text-muted-foreground/50')} aria-hidden>Rp</span>
-        <input
-          {...rest} id={id} inputMode="numeric" autoComplete="off" value={text} placeholder="0"
-          onChange={(e) => onChange(parse(e.target.value))}
-          className="num w-full min-w-0 bg-transparent text-4xl font-extrabold outline-none placeholder:text-muted-foreground/50"
-        />
+      <div>
+        <div className="flex items-baseline gap-2 border-b border-input pb-2 focus-within:border-primary">
+          <span className={cn('text-4xl font-extrabold', value ? 'text-foreground' : 'text-muted-foreground/50')} aria-hidden>Rp</span>
+          <input
+            {...rest} id={id} inputMode="numeric" autoComplete="off" value={text} placeholder="0"
+            onChange={(e) => onChange(parse(e.target.value))}
+            className="num w-full min-w-0 bg-transparent text-4xl font-extrabold outline-none placeholder:text-muted-foreground/50"
+          />
+          <button type="button" onClick={() => setPad((p) => !p)} aria-expanded={pad} aria-label="Kalkulator" className="grid size-9 shrink-0 place-items-center self-center rounded-full text-muted-foreground hover:bg-muted"><CalcIcon size={20} aria-hidden /></button>
+        </div>
+        {pad && <Keypad value={value} onDone={(n) => { if (n !== null) { onChange(n); setPad(false); } }} />}
       </div>
     );
   }

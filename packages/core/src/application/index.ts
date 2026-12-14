@@ -3,6 +3,8 @@ import { authUseCases } from './auth.js';
 import { budgetUseCases } from './budgets.js';
 import { captureUseCases } from './captures.js';
 import { debtUseCases } from './debts.js';
+import { reminderUseCases } from './reminders.js';
+import { telegramUseCases } from './telegram.js';
 import { gmailUseCases } from './gmail.js';
 import { goalUseCases } from './goals.js';
 import { marketUseCases } from './market.js';
@@ -25,6 +27,8 @@ export function createApplication(deps: Deps) {
     gmail: gmailUseCases(deps),
     goals: goalUseCases(deps),
     debts: debtUseCases(deps),
+    reminders: reminderUseCases(deps),
+    telegram: telegramUseCases(deps),
     portfolio: portfolioUseCases(deps),
     market: marketUseCases(deps),
     receipts: receiptUseCases(deps),

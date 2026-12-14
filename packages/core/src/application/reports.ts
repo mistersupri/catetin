@@ -80,7 +80,7 @@ export function reportUseCases(d: Deps) {
       const since = new Date(Date.parse(`${todayStr}T00:00:00Z`) - 400 * 86_400_000).toISOString().slice(0, 10);
       const mine = (await d.transactions.list(spaceId, { from: since })).filter((t) => t.createdBy === userId);
       const totalBalance = wallets.reduce((s, w) => s + w.initialBalance + (deltas[w.id] ?? 0), 0);
-      const budgetTotal = budgets.reduce((s, b) => s + b.amount, 0);
+      const budgetTotal = budgets.reduce((s, b) => s + b.limit, 0);
       const budgetSpent = budgets.reduce((s, b) => s + b.spent, 0);
       return {
         space, role: member.role, memberCount: members.length, month, totalBalance,

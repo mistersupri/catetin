@@ -1,4 +1,4 @@
-import type { AssetKind, MarketDataProvider, Quote } from '@catetin/core';
+import { isManualKind, type AssetKind, type GlobalGold, type MarketDataProvider, type Quote } from '@catetin/core';
 
 const OUNCE_GRAMS = 31.1034768;
 
@@ -30,6 +30,19 @@ export class YahooMarketProvider implements MarketDataProvider {
     if (!res.ok) return null;
     const body = (await res.json()) as { chart?: { result?: Array<{ meta?: YahooMeta }> } };
     return body.chart?.result?.[0]?.meta ?? null;
+  }
+
+  /** COMEX gold (USD/oz) and USD/IDR, so the market page can show both currencies. */
+  async globalGold(): Promise<GlobalGold | null> {
+    const [gold, fx] = await Promise.all([this.meta('GC=F').catch(() => null), this.meta('USDIDR=X').catch(() => null)]);
+    if (!gold?.regularMarketPrice || !fx?.regularMarketPrice) return null;
+    const prev = gold.chartPreviousClose ?? gold.previousClose;
+    return {
+      usdPerOunce: gold.regularMarketPrice, usdIdr: fx.regularMarketPrice,
+      idrPerGram: Math.round((gold.regularMarketPrice * fx.regularMarketPrice) / OUNCE_GRAMS),
+      changePct: prev ? gold.regularMarketPrice / prev - 1 : null,
+      asOf: new Date((gold.regularMarketTime ?? Date.now() / 1000) * 1000).toISOString(), source: 'yahoo',
+    };
   }
 
   async getQuote(kind: AssetKind, symbol: string): Promise<Quote | null> {
@@ -71,7 +84,7 @@ export class SimulatedMarketProvider implements MarketDataProvider {
   constructor(private readonly now: () => number = Date.now) {}
 
   async getQuote(kind: AssetKind, symbol: string): Promise<Quote | null> {
-    if (kind === 'mutual_fund') return null;
+    if (isManualKind(kind)) return null;
     const sym = kind === 'gold' ? 'GOLD' : symbol;
     if (kind === 'stock' && !/^[A-Z0-9]{2,6}$/.test(sym)) return null;
     const base = BASE_PRICES[sym] ?? 500 + (hash(sym) % 9500);

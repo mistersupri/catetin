@@ -14,3 +14,8 @@ export { createApplication, type Application } from './application/index.js';
 export type { TransactionView, RecordTransactionInput } from './application/transactions.js';
 export type { OpenPositionInput } from './application/portfolio.js';
 export * from './domain/quickEntry.js';
+export * from './domain/instruments.js';
+export * from './domain/reminders.js';
+export * from './domain/calc.js';
+export * from './domain/csvImport.js';
+export type { TelegramUpdate } from './application/telegram.js';

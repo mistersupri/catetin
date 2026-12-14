@@ -1,10 +1,17 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const shotDir = resolve(dirname(fileURLToPath(import.meta.url)), '../screenshots');
 mkdirSync(shotDir, { recursive: true });
+
+/** Choose an option in the styled Select (a Radix combobox, not a native <select>). */
+export async function pick(scope: Locator | Page, label: string, option: string) {
+  const page = 'page' in scope ? scope.page() : scope;
+  await scope.getByLabel(label, { exact: true }).click();
+  await page.getByRole('option', { name: option, exact: true }).click();
+}
 
 /** Full-page screenshot saved under e2e/screenshots. */
 export async function shot(page: Page, name: string) {
@@ -43,8 +50,8 @@ export async function addTransaction(
   if (o.type) await dialog.getByRole('tab', { name: o.type }).click();
   await dialog.getByLabel('Nominal').fill(o.amount);
   if (o.category) await dialog.getByRole('button', { name: o.category }).click();
-  if (o.wallet) await dialog.getByLabel(o.type === 'Transfer' ? 'Dari dompet' : 'Dompet').selectOption({ label: o.wallet });
-  if (o.toWallet) await dialog.getByLabel('Ke dompet').selectOption({ label: o.toWallet });
+  if (o.wallet) await pick(dialog, o.type === 'Transfer' ? 'Dari dompet' : 'Dompet', o.wallet);
+  if (o.toWallet) await pick(dialog, 'Ke dompet', o.toWallet);
   if (o.date) await dialog.getByLabel('Tanggal').fill(o.date);
   if (o.note) await dialog.getByLabel('Catatan (opsional)').fill(o.note);
   await dialog.getByRole('button', { name: 'Simpan' }).click();
@@ -67,6 +74,7 @@ export async function asAndroid(page: Page, opts: { listenerEnabled: boolean }) 
         { id: 'c', app: 'com.shopee.id', title: 'Promo', text: 'Diskon sampai Rp50.000 untukmu', postedAt: now - 180_000 },
       ],
       calls: [] as string[],
+      scheduled: [] as Array<{ id: number; title: string; body: string }>,
     };
     (window as unknown as { __native: typeof state }).__native = state;
     // `androidBridge` makes Capacitor report the android platform; nativePromise/nativeCallback are what
@@ -77,6 +85,13 @@ export async function asAndroid(page: Page, opts: { listenerEnabled: boolean }) 
       nativePromise: async (plugin: string, method: string, options: { id?: string; url?: string }) => {
         state.calls.push(`${plugin}.${method}`);
         if (plugin === 'Browser' && method === 'open') { window.location.assign((options as { url?: string }).url ?? '/'); return {}; }
+        if (plugin === 'LocalNotifications') {
+          if (method === 'requestPermissions' || method === 'checkPermissions') return { display: 'granted' };
+          if (method === 'getPending') return { notifications: state.scheduled.map((n) => ({ id: n.id })) };
+          if (method === 'cancel') state.scheduled = [];
+          if (method === 'schedule') state.scheduled.push(...(options as unknown as { notifications: Array<{ id: number; title: string; body: string }> }).notifications);
+          return { notifications: [] };
+        }
         if (plugin !== 'NotificationCapture') return {};
         if (method === 'status') return { enabled: state.enabled };
         if (method === 'pending') return { items: state.items };
@@ -87,6 +102,7 @@ export async function asAndroid(page: Page, opts: { listenerEnabled: boolean }) 
       nativeCallback: () => 'listener-id',
       PluginHeaders: [
         { name: 'NotificationCapture', methods: ['status', 'openSettings', 'pending', 'dismiss'].map((name) => ({ name, rtype: 'promise' })) },
+        { name: 'LocalNotifications', methods: ['requestPermissions', 'checkPermissions', 'getPending', 'cancel', 'schedule'].map((name) => ({ name, rtype: 'promise' })) },
         { name: 'App', methods: [{ name: 'addListener' }, { name: 'exitApp', rtype: 'promise' }] },
         { name: 'Browser', methods: [{ name: 'open', rtype: 'promise' }] },
         { name: 'StatusBar', methods: ['setStyle', 'setBackgroundColor'].map((name) => ({ name, rtype: 'promise' })) },

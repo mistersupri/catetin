@@ -1,6 +1,6 @@
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import type {
-  Capture, CaptureRepository, GmailConnection, GmailConnectionRepository, Budget, BudgetRepository, Category, Debt, DebtRepository, CategoryRepository, Deps, Goal, GoalRepository, Holding,
+  Capture, CaptureRepository, TelegramLink, TelegramLinkRepository, Reminder, ReminderRepository, GmailConnection, GmailConnectionRepository, Budget, BudgetRepository, Category, Debt, DebtRepository, CategoryRepository, Deps, Goal, GoalRepository, Holding,
   HoldingRepository, HoldingTrade, Member, MemberView, Space, SpaceRepository, Transaction,
   TransactionFilter, TransactionRepository, User, UserRepository, Wallet, WalletRepository,
 } from '@catetin/core';
@@ -35,6 +35,7 @@ const toTx = (r: Row): Transaction => ({
 });
 const toBudget = (r: Row): Budget => ({
   id: r.id as string, spaceId: r.space_id as string, categoryId: r.category_id as string, amount: r.amount as number,
+  rollover: (r.rollover as Budget['rollover']) ?? 'none', startMonth: (r.start_month as string | null) ?? null, endMonth: (r.end_month as string | null) ?? null,
 });
 const toGoal = (r: Row): Goal => ({
   id: r.id as string, spaceId: r.space_id as string, name: r.name as string, icon: r.icon as string,
@@ -74,7 +75,7 @@ const toGmail = (r: Row): GmailConnection => ({
 
 export function sqliteRepositories(db: DatabaseSync): Pick<
   Deps,
-  'users' | 'spaces' | 'wallets' | 'categories' | 'transactions' | 'budgets' | 'goals' | 'holdings' | 'debts' | 'captures' | 'gmailConnections'
+  'users' | 'spaces' | 'wallets' | 'categories' | 'transactions' | 'budgets' | 'goals' | 'holdings' | 'debts' | 'reminders' | 'telegramLinks' | 'captures' | 'gmailConnections'
 > {
   const users: UserRepository = {
     async create(u) {
@@ -181,6 +182,9 @@ export function sqliteRepositories(db: DatabaseSync): Pick<
     async delete(id) {
       run(db, 'DELETE FROM transactions WHERE id = ?', id);
     },
+    async setCategory(id, categoryId) {
+      run(db, 'UPDATE transactions SET category_id = ? WHERE id = ?', categoryId, id);
+    },
     async list(spaceId, f: TransactionFilter = {}) {
       const where = ['space_id = ?'];
       const params: SQLInputValue[] = [spaceId];
@@ -193,6 +197,7 @@ export function sqliteRepositories(db: DatabaseSync): Pick<
       add('(wallet_id = ? OR to_wallet_id = ?)', f.walletId);
       if (f.walletId) params.push(f.walletId);
       add('category_id = ?', f.categoryId);
+      if (f.uncategorized) where.push("category_id IS NULL AND type != 'transfer'");
       const limit = f.limit && f.limit > 0 ? ` LIMIT ${Math.min(Math.floor(f.limit), 1000)}` : '';
       return all(db, `SELECT * FROM transactions WHERE ${where.join(' AND ')} ORDER BY date DESC, created_at DESC, rowid DESC${limit}`, ...params).map(toTx);
     },
@@ -216,9 +221,10 @@ export function sqliteRepositories(db: DatabaseSync): Pick<
   const budgets: BudgetRepository = {
     async upsert(b) {
       run(db,
-        `INSERT INTO budgets (id,space_id,category_id,amount) VALUES (?,?,?,?)
-         ON CONFLICT(space_id, category_id) DO UPDATE SET amount = excluded.amount`,
-        b.id, b.spaceId, b.categoryId, b.amount);
+        `INSERT INTO budgets (id,space_id,category_id,amount,rollover,start_month,end_month) VALUES (?,?,?,?,?,?,?)
+         ON CONFLICT(space_id, category_id) DO UPDATE SET amount = excluded.amount, rollover = excluded.rollover,
+           start_month = excluded.start_month, end_month = excluded.end_month`,
+        b.id, b.spaceId, b.categoryId, b.amount, b.rollover, b.startMonth, b.endMonth);
       return toBudget(one(db, 'SELECT * FROM budgets WHERE space_id = ? AND category_id = ?', b.spaceId, b.categoryId)!);
     },
     async findById(id) {
@@ -314,6 +320,61 @@ export function sqliteRepositories(db: DatabaseSync): Pick<
     },
   };
 
+  const toReminder = (r: Row): Reminder => ({
+    id: r.id as string, spaceId: r.space_id as string, kind: r.kind as Reminder['kind'], title: r.title as string,
+    amount: (r.amount as number | null) ?? null, dueDate: r.due_date as string, repeat: r.repeat as Reminder['repeat'],
+    remindDaysBefore: r.remind_days_before as number, doneAt: (r.done_at as string | null) ?? null,
+    createdBy: r.created_by as string, createdAt: r.created_at as string,
+  });
+  const reminders: ReminderRepository = {
+    async create(x) {
+      run(db, 'INSERT INTO reminders (id,space_id,kind,title,amount,due_date,repeat,remind_days_before,done_at,created_by,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+        x.id, x.spaceId, x.kind, x.title, x.amount, x.dueDate, x.repeat, x.remindDaysBefore, x.doneAt, x.createdBy, x.createdAt);
+    },
+    async findById(id) {
+      const r = one(db, 'SELECT * FROM reminders WHERE id = ?', id);
+      return r && toReminder(r);
+    },
+    async listOpen(spaceId) {
+      return all(db, 'SELECT * FROM reminders WHERE space_id = ? AND done_at IS NULL ORDER BY due_date, rowid', spaceId).map(toReminder);
+    },
+    async update(x) {
+      run(db, 'UPDATE reminders SET due_date = ?, done_at = ? WHERE id = ?', x.dueDate, x.doneAt, x.id);
+    },
+    async delete(id) {
+      run(db, 'DELETE FROM reminders WHERE id = ?', id);
+    },
+  };
+
+  const toLink = (r: Row): TelegramLink => ({ chatId: r.chat_id as string, userId: r.user_id as string, spaceId: r.space_id as string, linkedAt: r.linked_at as string });
+  const telegramLinks: TelegramLinkRepository = {
+    async saveCode(code, userId, spaceId, expiresAt) {
+      run(db, 'DELETE FROM telegram_codes WHERE user_id = ? OR expires_at < ?', userId, new Date().toISOString());
+      run(db, 'INSERT INTO telegram_codes (code,user_id,space_id,expires_at) VALUES (?,?,?,?)', code, userId, spaceId, expiresAt);
+    },
+    async takeCode(code, now) {
+      const r = one(db, 'SELECT * FROM telegram_codes WHERE code = ?', code);
+      if (!r) return null;
+      run(db, 'DELETE FROM telegram_codes WHERE code = ?', code);
+      return (r.expires_at as string) > now ? { userId: r.user_id as string, spaceId: r.space_id as string } : null;
+    },
+    async link(l) {
+      run(db, 'DELETE FROM telegram_links WHERE user_id = ? OR chat_id = ?', l.userId, l.chatId);
+      run(db, 'INSERT INTO telegram_links (chat_id,user_id,space_id,linked_at) VALUES (?,?,?,?)', l.chatId, l.userId, l.spaceId, l.linkedAt);
+    },
+    async findByChat(chatId) {
+      const r = one(db, 'SELECT * FROM telegram_links WHERE chat_id = ?', chatId);
+      return r && toLink(r);
+    },
+    async findByUser(userId) {
+      const r = one(db, 'SELECT * FROM telegram_links WHERE user_id = ?', userId);
+      return r && toLink(r);
+    },
+    async unlink(userId) {
+      run(db, 'DELETE FROM telegram_links WHERE user_id = ?', userId);
+    },
+  };
+
   const captures: CaptureRepository = {
     async insertIfNew(c) {
       const r = db.prepare(
@@ -361,5 +422,5 @@ export function sqliteRepositories(db: DatabaseSync): Pick<
     },
   };
 
-  return { users, spaces, wallets, categories, transactions, budgets, goals, holdings, debts, captures, gmailConnections };
+  return { users, spaces, wallets, categories, transactions, budgets, goals, holdings, debts, reminders, telegramLinks, captures, gmailConnections };
 }

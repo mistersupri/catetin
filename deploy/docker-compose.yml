@@ -33,6 +33,8 @@ services:
       CORS_ORIGIN: ${CORS_ORIGIN:-}
       MARKET_PROVIDER: ${MARKET_PROVIDER:-yahoo}
       MARKET_FALLBACK: ${MARKET_FALLBACK:-none}
+      ANTAM_SELL_URL: ${ANTAM_SELL_URL:-}
+      ANTAM_BUYBACK_URL: ${ANTAM_BUYBACK_URL:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
@@ -40,6 +42,9 @@ services:
       PUBLIC_API_URL: https://${CATETIN_DOMAIN}
       WEB_URL: https://${CATETIN_DOMAIN}
       GMAIL_SYNC_MINUTES: ${GMAIL_SYNC_MINUTES:-15}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-}
+      TELEGRAM_WEBHOOK_SECRET: ${TELEGRAM_WEBHOOK_SECRET:-}
     volumes: [catetin-data:/data]
     stop_grace_period: 20s
     depends_on:

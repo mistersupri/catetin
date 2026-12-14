@@ -47,6 +47,7 @@ Lalu aktifkan **SSL/TLS > Edge Certificates > Always Use HTTPS** (opsional: HSTS
 |---|---|
 | Foto struk | `GEMINI_API_KEY` (Google AI Studio). Foto dikirim ke Gemini lewat server; tanpa kunci, fitur menampilkan pesan belum aktif. |
 | Gmail | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. Di Google Cloud: aktifkan Gmail API, buat OAuth client (Web), tambahkan redirect URI `https://DOMAIN-KAMU/api/v1/gmail/callback`. Scope `gmail.readonly` berstatus terbatas: selama aplikasi OAuth "Testing", daftarkan akun pengguna sebagai test user. |
+| Telegram | Buat bot lewat @BotFather. Isi `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, dan `TELEGRAM_WEBHOOK_SECRET` (`openssl rand -hex 16`). Lalu daftarkan webhook sekali: `curl "https://api.telegram.org/bot<TOKEN>/setWebhook" -d url=https://DOMAIN-KAMU/api/v1/telegram/webhook/<WEBHOOK_SECRET> -d secret_token=<WEBHOOK_SECRET>`. Belum diuji terhadap Telegram asli. |
 | Harga pasar | `MARKET_PROVIDER=yahoo` (bawaan). Jika Yahoo tidak terjangkau, harga tidak tampil; `MARKET_FALLBACK=simulated` menampilkan harga simulasi yang berlabel "Simulasi", hanya untuk demo. |
 
 Setelah mengubah `.env`: `docker compose up -d` (hanya layanan yang berubah yang dibuat ulang).
@@ -56,7 +57,7 @@ Setelah mengubah `.env`: `docker compose up -d` (hanya layanan yang berubah yang
 - Cek siapa pemilik folder: `docker compose run --rm --no-deps --entrypoint ls api -ld /data`.
 
 ## Update dan rollback
-Rilis baru muncul sebagai image bertag semver (`0.2.0`, `0.2`, `0`, `latest`).
+Rilis baru muncul sebagai image bertag semver (`0.3.0`, `0.3`, `0`, `latest`).
 ```bash
 # update ke versi terbaru
 docker compose pull && docker compose up -d

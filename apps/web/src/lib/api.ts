@@ -1,5 +1,5 @@
 import type {
-  BudgetStatus, Category, Debt, DebtKind, Goal, HoldingTrade, HoldingView, MemberView, Portfolio, PublicUser, Quote,
+  AntamPrice, AssetKind, ImportDraft, BudgetRollover, ReminderItem, ReminderKind, ReminderRepeat, BudgetStatus, Category, GlobalGold, Instrument, Debt, DebtKind, Goal, HoldingTrade, HoldingView, MemberView, Portfolio, PublicUser, Quote,
   CaptureStatus, CaptureView, IngestResult, ScannedReceipt, Space, TransactionType, TransactionView, WalletType, WalletView,
 } from '@catetin/core';
 
@@ -83,6 +83,9 @@ export interface NewTransaction {
   /** Confirms an automatic capture (notification / Gmail) when saved. */
   captureId?: string;
 }
+export interface ReminderList { items: ReminderItem[]; dueCount: number; today: string }
+export interface NewReminder { kind: ReminderKind; title: string; amount?: number | null; dueDate: string; repeat: ReminderRepeat; remindDaysBefore: number }
+export interface GoldOverview { antam: AntamPrice | null; global: GlobalGold | null }
 export interface MarketOverview { gold: Quote | null; stocks: Array<Quote & { name: string }> }
 
 const s = (id: string) => `/spaces/${id}`;
@@ -109,12 +112,18 @@ export const api = {
   ingestCaptures: (id: string, items: NotificationDraft[]) => post<IngestResult>(`${s(id)}/captures/batch`, { items }),
   dismissCapture: (id: string, cid: string) => post<void>(`${s(id)}/captures/${cid}/dismiss`),
   restoreCapture: (id: string, cid: string) => post<void>(`${s(id)}/captures/${cid}/restore`),
+  telegramStatus: (id: string) => get<{ available: boolean; botUsername: string | null; linked: boolean }>(`${s(id)}/telegram`),
+  telegramCode: (id: string) => post<{ code: string; botUsername: string; expiresAt: string }>(`${s(id)}/telegram/code`),
+  telegramUnlink: (id: string) => del(`${s(id)}/telegram`),
   gmailStatus: () => get<GmailStatus>('/gmail/status'),
   gmailConnect: (spaceId: string) => post<{ url: string }>('/gmail/connect', { spaceId }),
   gmailSync: () => post<IngestResult & { fetched: number }>('/gmail/sync'),
   gmailDisconnect: () => del('/gmail'),
   receiptsAvailable: () => get<{ available: boolean }>('/receipts/status'),
   scanReceipt: (id: string, image: { mimeType: string; image: string }) => post<{ receipt: ScannedReceipt }>(`${s(id)}/receipts/scan`, image),
+  uncategorized: (id: string) => get<{ count: number; total: number; items: TransactionView[] }>(`${s(id)}/transactions/uncategorized`),
+  setCategory: (id: string, tid: string, categoryId: string) => put<{ ok: true }>(`${s(id)}/transactions/${tid}/category`, { categoryId }),
+  importRows: (id: string, b: { walletId: string; rows: ImportDraft[] }) => post<{ added: number; duplicates: number }>(`${s(id)}/transactions/import`, b),
   categories: (id: string) => get<{ categories: Category[] }>(`${s(id)}/categories`),
 
   transactions: (id: string, q: { month?: string; type?: string; limit?: number } = {}) => {
@@ -126,7 +135,8 @@ export const api = {
 
   budgets: (id: string, month: string) =>
     get<{ items: BudgetStatus[]; totalBudget: number; totalSpent: number; remaining: number }>(`${s(id)}/budgets?month=${month}`),
-  setBudget: (id: string, b: { categoryId: string; amount: number }) => put(`${s(id)}/budgets`, b),
+  setBudget: (id: string, b: { categoryId: string; amount: number; rollover?: BudgetRollover; startMonth?: string | null; endMonth?: string | null }) => put(`${s(id)}/budgets`, b),
+  budgetSuggest: (id: string, categoryId: string, month: string) => get<{ lastMonth: number; average: number; averageIncome: number }>(`${s(id)}/budgets/suggest?categoryId=${categoryId}&month=${month}`),
   deleteBudget: (id: string, bid: string) => del(`${s(id)}/budgets/${bid}`),
 
   goals: (id: string) => get<{ goals: Goal[] }>(`${s(id)}/goals`),
@@ -147,5 +157,11 @@ export const api = {
   deleteHolding: (id: string, hid: string) => del(`${s(id)}/holdings/${hid}`),
 
   market: () => get<MarketOverview>('/market/overview'),
+  reminders: (id: string) => get<ReminderList>(`${s(id)}/reminders`),
+  createReminder: (id: string, b: NewReminder) => post<{ reminder: unknown }>(`${s(id)}/reminders`, b),
+  doneReminder: (id: string, rid: string) => post<{ reminder: unknown }>(`${s(id)}/reminders/${rid}/done`, {}),
+  deleteReminder: (id: string, rid: string) => del(`${s(id)}/reminders/${rid}`),
+  gold: () => get<GoldOverview>('/market/gold'),
+  instruments: (kind: AssetKind, q: string) => get<{ items: Instrument[] }>(`/market/instruments?kind=${kind}&q=${encodeURIComponent(q)}`),
   quote: (kind: 'gold' | 'stock', symbol: string) => get<{ quote: Quote | null }>(`/market/quote?kind=${kind}&symbol=${encodeURIComponent(symbol)}`),
 };

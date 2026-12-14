@@ -1,7 +1,7 @@
 import cors from '@fastify/cors';
 import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
 import { z, ZodError } from 'zod';
-import { DomainError, type ErrorCode } from '@catetin/core';
+import { DomainError, type ErrorCode, type TelegramUpdate } from '@catetin/core';
 import type { Config } from '../config.js';
 import type { Container } from '../composition.js';
 
@@ -22,7 +22,7 @@ declare module 'fastify' {
   }
 }
 
-export function buildServer(c: Container, config: Pick<Config, 'corsOrigin' | 'authRateLimit' | 'webUrl'> & { trustProxy?: boolean }): FastifyInstance {
+export function buildServer(c: Container, config: Pick<Config, 'corsOrigin' | 'authRateLimit' | 'webUrl'> & Partial<Pick<Config, 'telegramWebhookSecret'>> & { trustProxy?: boolean }): FastifyInstance {
   const server = Fastify({ logger: false, bodyLimit: 100_000, trustProxy: config.trustProxy ?? false });
   void server.register(cors, { origin: config.corsOrigin, methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'] });
 
@@ -74,9 +74,24 @@ export function buildServer(c: Container, config: Pick<Config, 'corsOrigin' | 'a
   server.post('/api/v1/auth/login', async (req) =>
     app.auth.login(z.object({ email: z.string(), password: z.string() }).parse(req.body)));
   server.get('/api/v1/market/overview', async () => app.market.overview());
+  server.get('/api/v1/market/gold', async () => app.market.gold());
+  server.get('/api/v1/market/instruments', async (req) => {
+    const q = z.object({ kind: z.enum(['stock', 'mutual_fund', 'bond', 'sbn', 'fr']), q: z.string().default('') }).parse(req.query);
+    return app.market.instruments(q.kind, q.q);
+  });
   server.get('/api/v1/market/quote', async (req) => {
     const q = z.object({ kind: z.enum(['gold', 'stock']), symbol: z.string().default('GOLD') }).parse(req.query);
     return { quote: await app.market.quote(q.kind, q.symbol) };
+  });
+
+  /** Telegram posts bot updates here. The secret in the path and Telegram's secret-token header must both match. */
+  server.post('/api/v1/telegram/webhook/:secret', async (req, reply) => {
+    const secret = config.telegramWebhookSecret;
+    const given = (req.params as { secret: string }).secret;
+    const header = req.headers['x-telegram-bot-api-secret-token'];
+    if (!secret || given !== secret || (header !== undefined && header !== secret)) return reply.code(404).send({ error: 'NOT_FOUND', message: 'Tidak ditemukan' });
+    await app.telegram.handleUpdate(req.body as TelegramUpdate);
+    return { ok: true };
   });
 
   /** Google sends the browser here after sign-in. No bearer token: the signed `state` identifies the user. */
@@ -195,6 +210,20 @@ export function buildServer(c: Container, config: Pick<Config, 'corsOrigin' | 'a
       const { month: _m, ...rest } = q;
       return { transactions: await app.transactions.list(req.userId, sid.parse(req.params).sid, { ...rest, ...range }) };
     });
+    r.get('/api/v1/spaces/:sid/transactions/uncategorized', async (req) => app.transactions.uncategorized(req.userId, sid.parse(req.params).sid));
+    r.post('/api/v1/spaces/:sid/transactions/import', { bodyLimit: 1_000_000 }, async (req) => {
+      const body = z.object({
+        walletId: z.string(),
+        rows: z.array(z.object({ date, type: z.enum(['expense', 'income']), amount: money, note: z.string().max(200).default('') })).max(2000),
+      }).parse(req.body);
+      return app.transactions.importRows(req.userId, sid.parse(req.params).sid, body);
+    });
+    r.put('/api/v1/spaces/:sid/transactions/:id/category', async (req) => {
+      const p = sid.extend(id.shape).parse(req.params);
+      const body = z.object({ categoryId: z.string() }).parse(req.body);
+      await app.transactions.setCategory(req.userId, p.sid, p.id, body.categoryId);
+      return { ok: true };
+    });
     r.post('/api/v1/spaces/:sid/transactions', async (req, reply) => {
       const body = z.object({
         type: z.enum(['expense', 'income', 'transfer']), amount: money, walletId: z.string(),
@@ -213,8 +242,15 @@ export function buildServer(c: Container, config: Pick<Config, 'corsOrigin' | 'a
       const q = z.object({ month: month.default(currentMonth()) }).parse(req.query);
       return app.budgets.list(req.userId, sid.parse(req.params).sid, q.month);
     });
+    r.get('/api/v1/spaces/:sid/budgets/suggest', async (req) => {
+      const q = z.object({ categoryId: z.string(), month: month.default(currentMonth()) }).parse(req.query);
+      return app.budgets.suggest(req.userId, sid.parse(req.params).sid, q.categoryId, q.month);
+    });
     r.put('/api/v1/spaces/:sid/budgets', async (req) => {
-      const body = z.object({ categoryId: z.string(), amount: money }).parse(req.body);
+      const body = z.object({
+        categoryId: z.string(), amount: money, rollover: z.enum(['none', 'carry', 'carry_net']).optional(),
+        startMonth: month.nullish(), endMonth: month.nullish(),
+      }).parse(req.body);
       return { budget: await app.budgets.set(req.userId, sid.parse(req.params).sid, body) };
     });
     r.delete('/api/v1/spaces/:sid/budgets/:id', async (req, reply) => {
@@ -259,10 +295,35 @@ export function buildServer(c: Container, config: Pick<Config, 'corsOrigin' | 'a
       return reply.code(204).send();
     });
 
+    r.get('/api/v1/spaces/:sid/reminders', async (req) => app.reminders.list(req.userId, sid.parse(req.params).sid));
+    r.post('/api/v1/spaces/:sid/reminders', async (req, reply) => {
+      const body = z.object({
+        kind: z.enum(['tagihan', 'hutang', 'piutang', 'lainnya']), title: z.string(), amount: money.nullish(), dueDate: date,
+        repeat: z.enum(['none', 'weekly', 'monthly', 'yearly']).optional(), remindDaysBefore: z.number().int().optional(),
+      }).parse(req.body);
+      return reply.code(201).send({ reminder: await app.reminders.create(req.userId, sid.parse(req.params).sid, body) });
+    });
+    r.post('/api/v1/spaces/:sid/reminders/:id/done', async (req) => {
+      const p = sid.extend(id.shape).parse(req.params);
+      return { reminder: await app.reminders.complete(req.userId, p.sid, p.id) };
+    });
+    r.delete('/api/v1/spaces/:sid/reminders/:id', async (req, reply) => {
+      const p = sid.extend(id.shape).parse(req.params);
+      await app.reminders.remove(req.userId, p.sid, p.id);
+      return reply.code(204).send();
+    });
+
+    r.get('/api/v1/spaces/:sid/telegram', async (req) => app.telegram.status(req.userId, sid.parse(req.params).sid));
+    r.post('/api/v1/spaces/:sid/telegram/code', async (req) => app.telegram.createLinkCode(req.userId, sid.parse(req.params).sid));
+    r.delete('/api/v1/spaces/:sid/telegram', async (req, reply) => {
+      await app.telegram.unlink(req.userId, sid.parse(req.params).sid);
+      return reply.code(204).send();
+    });
+
     r.get('/api/v1/spaces/:sid/portfolio', async (req) => app.portfolio.get(req.userId, sid.parse(req.params).sid));
     r.post('/api/v1/spaces/:sid/holdings', async (req, reply) => {
       const body = z.object({
-        kind: z.enum(['gold', 'stock', 'mutual_fund']), symbol: z.string().default(''), name: z.string().default(''),
+        kind: z.enum(['gold', 'stock', 'mutual_fund', 'bond', 'sbn', 'fr']), symbol: z.string().default(''), name: z.string().default(''),
         quantity: z.number().positive(), price: money, date,
       }).parse(req.body);
       return reply.code(201).send({ holding: await app.portfolio.buy(req.userId, sid.parse(req.params).sid, body) });

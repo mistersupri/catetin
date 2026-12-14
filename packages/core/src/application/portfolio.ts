@@ -2,15 +2,16 @@ import { conflict, notFound, validation } from '../domain/errors.js';
 import { assertDate } from '../domain/dates.js';
 import { assertPositive, assertPositiveInt } from '../domain/money.js';
 import { applyBuy, applySell, summarizePortfolio, toHoldingView } from '../domain/portfolio.js';
+import { isManualKind } from '../domain/instruments.js';
 import type { AssetKind, Holding, HoldingTrade, HoldingView, Portfolio, Quote } from '../domain/entities.js';
 import type { Deps } from './ports.js';
 import { requireMember } from './access.js';
 
-const KINDS: AssetKind[] = ['gold', 'stock', 'mutual_fund'];
+const KINDS: AssetKind[] = ['gold', 'stock', 'mutual_fund', 'bond', 'sbn', 'fr'];
 
 /** Live quote when available, else the user's manual price, else cost (flagged `manual`). */
 async function resolveQuote(d: Deps, h: Holding): Promise<Quote> {
-  if (h.kind !== 'mutual_fund') {
+  if (!isManualKind(h.kind)) {
     const live = await d.market.getQuote(h.kind, h.symbol).catch(() => null);
     if (live) return live;
   }
@@ -76,8 +77,8 @@ export function portfolioUseCases(d: Deps) {
       const now = d.clock.now().toISOString();
       const holding: Holding = {
         id: d.ids.next(), spaceId, kind: input.kind, symbol, name, quantity: input.quantity,
-        avgCost: input.price, manualPrice: input.kind === 'mutual_fund' ? input.price : null,
-        manualPriceAt: input.kind === 'mutual_fund' ? now : null, createdAt: now,
+        avgCost: input.price, manualPrice: isManualKind(input.kind) ? input.price : null,
+        manualPriceAt: isManualKind(input.kind) ? now : null, createdAt: now,
       };
       await d.holdings.create(holding, trade(holding, userId, 'buy', input.quantity, input.price, input.date));
       return holding;
@@ -99,7 +100,7 @@ export function portfolioUseCases(d: Deps) {
       await requireMember(d, spaceId, userId);
       assertPositiveInt(input.price, 'Harga / NAV');
       const h = await load(spaceId, id);
-      if (h.kind !== 'mutual_fund') throw conflict('Harga manual hanya untuk reksadana');
+      if (!isManualKind(h.kind)) throw conflict('Harga manual hanya untuk reksadana, obligasi, SBN, dan FR');
       const updated = { ...h, manualPrice: input.price, manualPriceAt: d.clock.now().toISOString() };
       await d.holdings.update(updated);
       return updated;

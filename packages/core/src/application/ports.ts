@@ -1,5 +1,5 @@
 import type {
-  AssetKind, Budget, Capture, CaptureStatus, Category, Debt, GmailConnection, Goal, Holding, HoldingTrade, Member, MemberView, Quote, Space,
+  AntamPrice, AssetKind, GlobalGold, Reminder, TelegramLink, Budget, Capture, CaptureStatus, Category, Debt, GmailConnection, Goal, Holding, HoldingTrade, Member, MemberView, Quote, Space,
   Transaction, TransactionType, User, Wallet,
 } from '../domain/entities.js';
 
@@ -36,12 +36,15 @@ export interface TransactionFilter {
   type?: TransactionType;
   walletId?: string;
   categoryId?: string;
+  /** Income/expense records that have no category yet (for example imported rows). */
+  uncategorized?: boolean;
   limit?: number;
 }
 export interface TransactionRepository {
   create(t: Transaction): Promise<void>;
   findById(id: string): Promise<Transaction | null>;
   delete(id: string): Promise<void>;
+  setCategory(id: string, categoryId: string): Promise<void>;
   list(spaceId: string, f?: TransactionFilter): Promise<Transaction[]>;
   /** Net change per wallet from all transactions (income - expense, transfers in/out). */
   balanceDeltas(spaceId: string): Promise<Record<string, number>>;
@@ -69,6 +72,15 @@ export interface HoldingRepository {
   delete(id: string): Promise<void>;
   addTrade(t: HoldingTrade): Promise<void>;
   listTrades(holdingId: string): Promise<HoldingTrade[]>;
+}
+
+export interface ReminderRepository {
+  create(r: Reminder): Promise<void>;
+  findById(id: string): Promise<Reminder | null>;
+  /** Open (not done) reminders of a space. */
+  listOpen(spaceId: string): Promise<Reminder[]>;
+  update(r: Reminder): Promise<void>;
+  delete(id: string): Promise<void>;
 }
 
 export interface DebtRepository {
@@ -116,6 +128,29 @@ export interface Clock {
 export interface MarketDataProvider {
   /** Rupiah quote for one instrument, or null when unavailable. */
   getQuote(kind: AssetKind, symbol: string): Promise<Quote | null>;
+}
+
+export interface GoldPriceSource {
+  /** Antam sell and buyback price per gram, or null when the page cannot be read. */
+  antam(): Promise<AntamPrice | null>;
+  /** World gold price in USD/oz and Rupiah/gram, or null when unavailable. */
+  global(): Promise<GlobalGold | null>;
+}
+
+export interface TelegramLinkRepository {
+  saveCode(code: string, userId: string, spaceId: string, expiresAt: string): Promise<void>;
+  /** Returns and deletes a code that has not expired. */
+  takeCode(code: string, now: string): Promise<{ userId: string; spaceId: string } | null>;
+  /** One chat per user: linking again replaces the old chat. */
+  link(l: TelegramLink): Promise<void>;
+  findByChat(chatId: string): Promise<TelegramLink | null>;
+  findByUser(userId: string): Promise<TelegramLink | null>;
+  unlink(userId: string): Promise<void>;
+}
+export interface TelegramClient {
+  /** Public @username of the bot, shown to the user so they can open the chat. */
+  readonly botUsername: string;
+  sendMessage(chatId: string, text: string): Promise<void>;
 }
 
 export interface EmailMessage {
@@ -173,6 +208,8 @@ export interface Deps {
   goals: GoalRepository;
   holdings: HoldingRepository;
   debts: DebtRepository;
+  reminders: ReminderRepository;
+  telegramLinks: TelegramLinkRepository;
   captures: CaptureRepository;
   gmailConnections: GmailConnectionRepository;
   hasher: PasswordHasher;
@@ -180,6 +217,8 @@ export interface Deps {
   ids: IdGenerator;
   clock: Clock;
   market: MarketDataProvider;
+  gold?: GoldPriceSource;
+  telegram?: TelegramClient;
   /** Optional: receipt OCR is only available when a scanner is configured. */
   receipts?: ReceiptScanner;
   /** Optional: Gmail integration is only available when a client and secret box are configured. */

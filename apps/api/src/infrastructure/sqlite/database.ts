@@ -78,6 +78,30 @@ const MIGRATIONS: string[] = [
     email TEXT NOT NULL, refresh_token_enc TEXT NOT NULL, connected_at TEXT NOT NULL, last_sync_at TEXT
   );
   `,
+  `
+  CREATE TABLE reminders (
+    id TEXT PRIMARY KEY, space_id TEXT NOT NULL REFERENCES spaces(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL, title TEXT NOT NULL, amount INTEGER, due_date TEXT NOT NULL,
+    repeat TEXT NOT NULL, remind_days_before INTEGER NOT NULL, done_at TEXT,
+    created_by TEXT NOT NULL, created_at TEXT NOT NULL
+  );
+  CREATE INDEX idx_reminders_space_open ON reminders(space_id, done_at, due_date);
+  `,
+  `
+  ALTER TABLE budgets ADD COLUMN rollover TEXT NOT NULL DEFAULT 'none';
+  ALTER TABLE budgets ADD COLUMN start_month TEXT;
+  ALTER TABLE budgets ADD COLUMN end_month TEXT;
+  `,
+  `
+  CREATE TABLE telegram_links (
+    chat_id TEXT PRIMARY KEY, user_id TEXT NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+    space_id TEXT NOT NULL REFERENCES spaces(id) ON DELETE CASCADE, linked_at TEXT NOT NULL
+  );
+  CREATE TABLE telegram_codes (
+    code TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    space_id TEXT NOT NULL REFERENCES spaces(id) ON DELETE CASCADE, expires_at TEXT NOT NULL
+  );
+  `,
 ];
 
 /** Opens the database and applies pending migrations (tracked in `PRAGMA user_version`). */
