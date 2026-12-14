@@ -90,6 +90,16 @@ jobs:
           test "$(docker exec api id -u)" != "0"   # not root
           docker exec api node dist/backup.js
           docker inspect --format '{{.State.Health.Status}}' api || true
+      - name: A root-owned data volume (older install) works after the init step
+        run: |
+          docker volume create olddata
+          docker run --rm -v olddata:/data --user 0:0 --entrypoint sh catetin-api:ci -c 'touch /data/catetin.db && chown -R 0:0 /data'
+          # Without init the unprivileged API cannot open the database (the bug this guards against).
+          if docker run --rm -v olddata:/data catetin-api:ci node -e "new (process.getBuiltinModule('node:sqlite').DatabaseSync)('/data/catetin.db').exec('create table if not exists t(x)')" 2>/dev/null; then
+            echo "expected the root-owned volume to be unwritable for the node user"; exit 1
+          fi
+          docker run --rm -v olddata:/data --user 0:0 --entrypoint chown catetin-api:ci -R node:node /data
+          docker run --rm -v olddata:/data catetin-api:ci node -e "new (process.getBuiltinModule('node:sqlite').DatabaseSync)('/data/catetin.db').exec('create table if not exists t(x)'); console.log('writable')"
       - name: Web image serves the app and proxies the API
         run: |
           docker network create ci
@@ -100,3 +110,16 @@ jobs:
           curl -fsS localhost:8080/kotak-masuk | grep -q '<div id="root">'   # SPA fallback
           curl -fsS localhost:8080/api/v1/market/overview -o /dev/null -D - | grep -i 'cache-control: no-store'
           curl -fsSI localhost:8080/ | grep -i 'content-security-policy'
+      - name: Client IP comes from CF-Connecting-IP, spoofed X-Forwarded-For is ignored
+        run: |
+          # Same real client (CF-Connecting-IP) rotating a fake X-Forwarded-For: must still hit the login limit (20/min).
+          code=0
+          for i in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' -X POST localhost:8080/api/v1/auth/login -H 'content-type: application/json' \
+              -H 'CF-Connecting-IP: 203.0.113.7' -H "X-Forwarded-For: 198.51.100.$i" -d '{"email":"a@b.c","password":"x"}')
+          done
+          test "$code" = "429"
+          # A different real client is not affected.
+          other=$(curl -s -o /dev/null -w '%{http_code}' -X POST localhost:8080/api/v1/auth/login -H 'content-type: application/json' \
+            -H 'CF-Connecting-IP: 203.0.113.99' -d '{"email":"a@b.c","password":"x"}')
+          test "$other" != "429"
