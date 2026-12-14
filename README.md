@@ -104,4 +104,4 @@ Yang disimpan dari Gmail: refresh token (dienkripsi AES-256-GCM), serta per emai
 
 ## Deployment
 
-Paket siap pakai ada di [`deploy/`](deploy/): Docker Compose dengan Cloudflare Tunnel (tanpa port terbuka, HTTPS dari Cloudflare), healthcheck, backup harian, dan panduan lengkap di [`deploy/DEPLOY.md`](deploy/DEPLOY.md) (pasang, update/rollback, backup/pemulihan, keamanan). Variabel `JWT_SECRET` wajib acak dan minimal 32 karakter di produksi; `TRUST_PROXY=true` dipakai bila API di belakang proxy (nginx mengisi IP klien dari `CF-Connecting-IP`).
+Paket siap pakai ada di [`deploy/`](deploy/): Docker Compose untuk dipasangkan dengan Cloudflare Tunnel milikmu (satu port `web` dibuka untuk tunnel, HTTPS dari Cloudflare), healthcheck, backup harian, dan panduan lengkap di [`deploy/DEPLOY.md`](deploy/DEPLOY.md) (pasang, update/rollback, backup/pemulihan, keamanan). Variabel `JWT_SECRET` wajib acak dan minimal 32 karakter di produksi; `TRUST_PROXY=true` dipakai bila API di belakang proxy (nginx mengisi IP klien dari `CF-Connecting-IP`, hanya dipercaya dari alamat privat).
