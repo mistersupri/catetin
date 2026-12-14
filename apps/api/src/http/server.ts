@@ -24,7 +24,7 @@ declare module 'fastify' {
 
 export function buildServer(c: Container, config: Pick<Config, 'corsOrigin' | 'authRateLimit' | 'webUrl'> & { trustProxy?: boolean }): FastifyInstance {
   const server = Fastify({ logger: false, bodyLimit: 100_000, trustProxy: config.trustProxy ?? false });
-  void server.register(cors, { origin: config.corsOrigin });
+  void server.register(cors, { origin: config.corsOrigin, methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'] });
 
   server.setErrorHandler((err, _req, reply) => {
     if (err instanceof DomainError) return reply.code(STATUS[err.code]).send({ error: err.code, message: err.message });
