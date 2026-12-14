@@ -6,7 +6,11 @@ test('pasar menampilkan harga emas dan saham', async ({ page }) => {
   await page.goto('/pasar');
   await expect(page.getByTestId('market-row').first()).toBeVisible();
   expect(await page.getByTestId('market-row').count()).toBeGreaterThan(3);
-  await expect(page.getByText('Emas per gram')).toBeVisible();
+  await expect(page.getByText('Emas dunia')).toBeVisible();
+  await expect(page.getByTestId('global-gold')).toContainText('/oz');
+  // Antam is never faked: with no readable source the card says so
+  await expect(page.getByTestId('antam-sell')).toContainText('Belum tersedia');
+  await expect(page.getByTestId('antam-buyback')).toContainText('Belum tersedia');
   await expect(page.getByText('Simulasi').first()).toBeVisible(); // honest source badge
   await shot(page, '14-pasar');
 });
@@ -18,10 +22,14 @@ test('investasi: tambah emas, saham, reksadana; hitung untung-rugi; jual; update
   await shot(page, '15-investasi-kosong');
 
   const open = () => page.getByRole('button', { name: '+ Aset' }).click();
-  const dlg = page.getByRole('dialog', { name: 'Tambah aset' });
+  const dlg = page.getByRole('dialog');
+  const choose = (title: string) => dlg.getByRole('button', { name: new RegExp(`^${title}`) }).click();
 
   // gold: live quote is shown, buy at a low price so P/L is positive
   await open();
+  await expect(dlg.getByRole('heading', { name: 'Investasi apa?' })).toBeVisible();
+  await shot(page, '15b-investasi-apa');
+  await choose('Emas');
   await expect(dlg.getByTestId('live-quote')).toContainText('Harga pasar');
   await dlg.getByLabel('Jumlah (gram)').fill('10');
   await dlg.getByLabel('Harga beli per gram').fill('1000000');
@@ -31,7 +39,10 @@ test('investasi: tambah emas, saham, reksadana; hitung untung-rugi; jual; update
 
   // stock BBCA
   await open();
-  await dlg.getByRole('tab', { name: 'Saham' }).click();
+  await choose('Saham');
+  await dlg.getByLabel('Cari di daftar').fill('bank central');
+  await dlg.getByRole('button', { name: /Bank Central Asia/ }).click();
+  await expect(dlg.getByLabel('Kode saham')).toHaveValue('BBCA');
   await dlg.getByLabel('Kode saham').fill('bbca');
   await expect(dlg.getByTestId('live-quote')).toContainText('Harga pasar');
   await dlg.getByLabel('Jumlah (lembar)').fill('100');
@@ -41,7 +52,8 @@ test('investasi: tambah emas, saham, reksadana; hitung untung-rugi; jual; update
 
   // mutual fund (manual NAV)
   await open();
-  await dlg.getByRole('tab', { name: 'Reksadana' }).click();
+  await choose('Reksadana');
+  await expect(dlg.getByRole('button', { name: /Schroder Dana Prestasi Plus/ })).toBeVisible();
   await dlg.getByLabel('Kode reksadana').fill('SCHRODER');
   await dlg.getByLabel('Nama (opsional)').fill('Schroder Dana Prestasi');
   await dlg.getByLabel('Jumlah (unit)').fill('1000');
@@ -50,6 +62,17 @@ test('investasi: tambah emas, saham, reksadana; hitung untung-rugi; jual; update
   await expect(page.getByTestId('holding-row')).toHaveCount(3);
   await expect(page.getByTestId('portfolio-value')).not.toHaveText('Rp 0');
   await shot(page, '17-investasi-portofolio');
+
+  // government bond series from the catalog, price typed in by the user
+  await open();
+  await choose('Obligasi negara');
+  await dlg.getByLabel('Cari di daftar').fill('FR0096');
+  await dlg.getByRole('button', { name: /FR0096/ }).click();
+  await expect(dlg.getByLabel('Kode seri')).toHaveValue('FR0096');
+  await dlg.getByLabel('Jumlah (unit)').fill('10');
+  await dlg.getByLabel('Harga beli per unit').fill('1000000');
+  await dlg.getByRole('button', { name: 'Simpan aset' }).click();
+  await expect(page.getByTestId('holding-row')).toHaveCount(4);
 
   // fund detail: update NAV -> value follows
   await page.getByTestId('holding-row').filter({ hasText: 'Schroder' }).click();

@@ -6,6 +6,8 @@ export interface Config {
   corsOrigin: string[] | boolean;
   marketProvider: 'yahoo' | 'simulated';
   marketFallback: 'simulated' | 'none';
+  antamSellUrl: string;
+  antamBuybackUrl: string;
   authRateLimit: number;
   geminiApiKey: string | null;
   geminiModel: string;
@@ -41,6 +43,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     corsOrigin: env.CORS_ORIGIN ? env.CORS_ORIGIN.split(',').map((s) => s.trim()) : true,
     marketProvider: env.MARKET_PROVIDER === 'simulated' ? 'simulated' : 'yahoo',
     marketFallback: env.MARKET_FALLBACK === 'simulated' ? 'simulated' : 'none',
+    antamSellUrl: env.ANTAM_SELL_URL || 'https://logammulia.com/harga-hari-ini/emas?tab=beli',
+    antamBuybackUrl: env.ANTAM_BUYBACK_URL || 'https://logammulia.com/harga-hari-ini/emas?tab=jual',
     authRateLimit: Number(env.AUTH_RATE_LIMIT ?? 20),
     geminiApiKey: env.GEMINI_API_KEY || null,
     geminiModel: env.GEMINI_MODEL || 'gemini-2.5-flash',

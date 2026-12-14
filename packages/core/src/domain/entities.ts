@@ -96,7 +96,8 @@ export interface Goal {
   createdAt: string;
 }
 
-export type AssetKind = 'gold' | 'stock' | 'mutual_fund';
+/** `bond`: corporate bond, `sbn`: retail government securities (ORI, SBR, ST, SR), `fr`: government bond series FR. */
+export type AssetKind = 'gold' | 'stock' | 'mutual_fund' | 'bond' | 'sbn' | 'fr';
 export interface Holding {
   id: string;
   spaceId: string;
@@ -122,7 +123,7 @@ export interface HoldingTrade {
   createdBy: string;
 }
 
-export type QuoteSource = 'yahoo' | 'simulated' | 'manual';
+export type QuoteSource = 'yahoo' | 'antam' | 'simulated' | 'manual';
 export interface Quote {
   kind: AssetKind;
   symbol: string;
@@ -132,6 +133,23 @@ export interface Quote {
   changePct: number | null;
   asOf: string;
   source: QuoteSource;
+}
+
+/** Antam gold bar prices (Rupiah per gram). `sell` is what you pay Antam, `buyback` is what Antam pays you. */
+export interface AntamPrice {
+  sell: number | null;
+  buyback: number | null;
+  asOf: string;
+  source: 'antam';
+}
+/** World gold price (spot/futures) converted to Rupiah per gram. */
+export interface GlobalGold {
+  usdPerOunce: number;
+  usdIdr: number;
+  idrPerGram: number;
+  changePct: number | null;
+  asOf: string;
+  source: 'yahoo' | 'simulated';
 }
 
 export interface HoldingView extends Holding {

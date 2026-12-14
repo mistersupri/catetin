@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { addTransaction, register, shot } from './helpers';
+import { pick, addTransaction, register, shot } from './helpers';
 
 test('tujuan: buat dan setor', async ({ page }) => {
   await register(page, 'Citra');
@@ -71,7 +71,7 @@ test('space keluarga: undang anggota, catat bersama, laporan per anggota, keluar
     await shot(ani.page, '24-space-keluarga');
 
     // personal space of Ani stays private (no transactions there)
-    await ani.page.getByLabel('Space aktif').selectOption({ label: 'Pribadi' });
+    await pick(ani.page, 'Space aktif', 'Pribadi');
     await ani.page.goto('/transaksi');
     await expect(ani.page.getByText('Belum ada transaksi')).toBeVisible();
 

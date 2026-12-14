@@ -1,5 +1,5 @@
 import {
-  Baby, Banknote, Briefcase, Car, ChartPie, Clapperboard, Coins, GraduationCap, Gem, Gift, HeartPulse, House, Landmark,
+  Baby, Banknote, Briefcase, Building2, Car, ChartPie, Clapperboard, Coins, GraduationCap, Gem, Gift, HeartPulse, House, Landmark,
   type LucideIcon, Moon, Package, Plane, Receipt, Shield, ShoppingBag, Smartphone, Store, Tag, Target, TrendingUp, Users,
   Utensils, Wallet,
 } from 'lucide-react';
@@ -47,4 +47,4 @@ export const GOAL_ICONS: Array<{ name: string; label: string }> = [
 ];
 
 export const WALLET_ICON: Record<string, LucideIcon> = { cash: Banknote, bank: Landmark, ewallet: Smartphone, other: Wallet };
-export const ASSET_ICON: Record<string, LucideIcon> = { gold: Coins, stock: TrendingUp, mutual_fund: ChartPie };
+export const ASSET_ICON: Record<string, LucideIcon> = { gold: Coins, stock: TrendingUp, mutual_fund: ChartPie, sbn: Landmark, fr: Landmark, bond: Building2 };

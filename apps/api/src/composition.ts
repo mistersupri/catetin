@@ -5,6 +5,7 @@ import { sqliteRepositories } from './infrastructure/sqlite/repositories.js';
 import { aesSecretBox, hmacTokens, scryptHasher, uuidGenerator } from './infrastructure/security/crypto.js';
 import { GeminiEmailExtractor, GoogleGmailClient, SimulatedGmailClient } from './infrastructure/gmail/clients.js';
 import { GeminiReceiptScanner, SimulatedReceiptScanner } from './infrastructure/receipts/scanners.js';
+import { AntamBuybackFirst, CachedGoldSource, LogamMuliaGoldSource, SimulatedGoldSource } from './infrastructure/market/gold.js';
 import { CachedMarketProvider, SimulatedMarketProvider, YahooMarketProvider } from './infrastructure/market/providers.js';
 
 export interface Container {
@@ -17,10 +18,11 @@ export interface Container {
 export function buildContainer(config: Config, overrides: Partial<Deps> = {}): Container {
   const db = openDatabase(config.databaseFile);
   const simulated = new SimulatedMarketProvider();
-  const market = new CachedMarketProvider(
+  const gold = new CachedGoldSource(config.marketProvider === 'simulated' ? new SimulatedGoldSource() : new LogamMuliaGoldSource({ sell: config.antamSellUrl, buyback: config.antamBuybackUrl }));
+  const market = new AntamBuybackFirst(new CachedMarketProvider(
     config.marketProvider === 'simulated' ? simulated : new YahooMarketProvider(),
     config.marketProvider === 'yahoo' && config.marketFallback === 'simulated' ? simulated : null,
-  );
+  ), gold);
   const deps: Deps = {
     ...sqliteRepositories(db),
     hasher: scryptHasher,
@@ -28,6 +30,7 @@ export function buildContainer(config: Config, overrides: Partial<Deps> = {}): C
     ids: uuidGenerator,
     clock: { now: () => new Date() },
     market,
+    gold,
     receipts: config.receiptProvider === 'simulated' ? new SimulatedReceiptScanner()
       : config.receiptProvider === 'gemini' && config.geminiApiKey ? new GeminiReceiptScanner(config.geminiApiKey, config.geminiModel)
       : undefined,

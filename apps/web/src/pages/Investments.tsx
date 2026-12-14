@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronRight, LineChart as LineIcon, TrendingUp } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import type { AssetKind, Quote } from '@catetin/core';
+import { isManualKind, type AssetKind, type Instrument, type Quote } from '@catetin/core';
 import { Badge } from '@/components/ui/badge';
 import { Button, Card, EmptyState, ErrorNote, IconTile, Field, Input, Money, MoneyInput, PageHeader, Segmented, Sheet, Spinner, cx } from '../components/kit';
 import { api } from '../lib/api';
@@ -10,11 +10,20 @@ import { ASSET_ICON } from '../lib/icons';
 import { formatRupiah, percent, quantityFmt, timeAgo, todayStr } from '../lib/format';
 import { useSession } from '../lib/session';
 
-export const KIND_LABEL: Record<AssetKind, string> = { gold: 'Emas', stock: 'Saham', mutual_fund: 'Reksadana' };
-const UNIT: Record<AssetKind, string> = { gold: 'gram', stock: 'lembar', mutual_fund: 'unit' };
+export const KIND_LABEL: Record<AssetKind, string> = { gold: 'Emas', stock: 'Saham', mutual_fund: 'Reksadana', sbn: 'SBN', fr: 'Obligasi negara', bond: 'Obligasi' };
+const UNIT: Record<AssetKind, string> = { gold: 'gram', stock: 'lembar', mutual_fund: 'unit', sbn: 'unit', fr: 'unit', bond: 'unit' };
+/** What the user sees first when adding an asset ("Investasi apa?"). */
+const KIND_CHOICES: Array<{ kind: AssetKind; title: string; text: string }> = [
+  { kind: 'gold', title: 'Emas', text: 'Berat dalam gram, nilainya ikut harga buyback Antam' },
+  { kind: 'mutual_fund', title: 'Reksadana', text: 'NAV kamu perbarui sendiri' },
+  { kind: 'stock', title: 'Saham', text: 'Bursa Efek Indonesia, harga ikut pasar' },
+  { kind: 'sbn', title: 'SBN ritel', text: 'ORI, SBR, ST, SR' },
+  { kind: 'fr', title: 'Obligasi negara', text: 'Seri FR, harga diisi sendiri' },
+  { kind: 'bond', title: 'Obligasi korporasi', text: 'Diterbitkan perusahaan, harga diisi sendiri' },
+];
 
 export function SourceBadge({ source, asOf }: { source: Quote['source']; asOf?: string }) {
-  const map = { yahoo: ['Langsung', 'success'], simulated: ['Simulasi', 'warning'], manual: ['Manual', 'muted'] } as const;
+  const map = { yahoo: ['Langsung', 'success'], antam: ['Antam', 'success'], simulated: ['Simulasi', 'warning'], manual: ['Manual', 'muted'] } as const;
   const [label, variant] = map[source];
   return <Badge variant={variant} title={asOf ? `Diperbarui ${timeAgo(asOf)}` : undefined}>{label}{asOf ? ` · ${timeAgo(asOf)}` : ''}</Badge>;
 }
@@ -65,50 +74,90 @@ export function InvestmentsPage() {
   );
 }
 
+function InstrumentPicker({ kind, onPick }: { kind: AssetKind; onPick: (i: Instrument) => void }) {
+  const [term, setTerm] = useState('');
+  const list = useQuery({ queryKey: ['instruments', kind, term], queryFn: () => api.instruments(kind, term), placeholderData: (p) => p });
+  return (
+    <div className="space-y-2">
+      <Field label="Cari di daftar">{(id) => <Input id={id} value={term} onChange={(e) => setTerm(e.target.value)} placeholder={kind === 'stock' ? 'Kode atau nama, mis. BBCA' : 'Kode atau nama'} autoComplete="off" />}</Field>
+      <ul className="max-h-48 divide-y divide-border overflow-y-auto rounded-xl border border-border" aria-label="Hasil pencarian">
+        {(list.data?.items ?? []).map((i) => (
+          <li key={i.symbol}>
+            <button type="button" onClick={() => onPick(i)} className="flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left hover:bg-accent">
+              <span className="min-w-0"><span className="block truncate text-sm font-bold">{i.name}</span><span className="block truncate text-xs text-muted-foreground">{i.group}</span></span>
+              <span className="num shrink-0 text-xs font-bold text-muted-foreground">{i.symbol.length > 10 ? '' : i.symbol}</span>
+            </button>
+          </li>
+        ))}
+        {list.data && list.data.items.length === 0 && <li className="px-3.5 py-3 text-sm text-muted-foreground">Tidak ketemu. Isi kode dan nama sendiri di bawah.</li>}
+      </ul>
+      <p className="text-xs text-muted-foreground">Daftar bawaan Catetin, bukan data langsung dari bursa atau OJK. Yang belum ada bisa ditulis sendiri.</p>
+    </div>
+  );
+}
+
 function AddAssetSheet({ open, onClose }: { open: boolean; onClose(): void }) {
   const { space } = useSession();
   const qc = useQueryClient();
-  const [kind, setKind] = useState<AssetKind>('gold');
+  const [kind, setKind] = useState<AssetKind | null>(null);
   const [symbol, setSymbol] = useState('');
   const [name, setName] = useState('');
   const [quantity, setQuantity] = useState('');
   const [price, setPrice] = useState(0);
   const [date, setDate] = useState(todayStr());
   const sym = symbol.trim().toUpperCase();
+  const k = kind ?? 'gold';
   const live = useQuery({
-    queryKey: ['quote', kind, sym], enabled: open && (kind === 'gold' || sym.length >= 3),
-    queryFn: () => api.quote(kind as 'gold' | 'stock', kind === 'gold' ? 'GOLD' : sym),
+    queryKey: ['quote', k, sym], enabled: open && (k === 'gold' || (k === 'stock' && sym.length >= 3)),
+    queryFn: () => api.quote(k as 'gold' | 'stock', k === 'gold' ? 'GOLD' : sym),
   });
   const quote = live.data?.quote ?? null;
+  const reset = () => { setKind(null); setQuantity(''); setPrice(0); setSymbol(''); setName(''); };
   const save = useMutation({
-    mutationFn: () => api.buyAsset(space.id, { kind, symbol: sym, name, quantity: Number(quantity.replace(',', '.')), price, date }),
-    onSuccess: async () => { await qc.invalidateQueries(); setQuantity(''); setPrice(0); setSymbol(''); setName(''); onClose(); },
+    mutationFn: () => api.buyAsset(space.id, { kind: k, symbol: sym, name, quantity: Number(quantity.replace(',', '.')), price, date }),
+    onSuccess: async () => { await qc.invalidateQueries(); reset(); onClose(); },
   });
   const qty = Number(quantity.replace(',', '.'));
-  const ok = qty > 0 && price > 0 && (kind === 'gold' || sym.length > 0);
+  const ok = qty > 0 && price > 0 && (k === 'gold' || sym.length > 0);
+  const manual = isManualKind(k);
   return (
-    <Sheet open={open} onClose={onClose} title="Tambah aset">
-      <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (ok) save.mutate(); }}>
-        <Segmented<AssetKind> label="Jenis aset" value={kind} onChange={(k) => { setKind(k); setPrice(0); }} options={[{ value: 'gold', label: 'Emas' }, { value: 'stock', label: 'Saham' }, { value: 'mutual_fund', label: 'Reksadana' }]} />
-        {kind !== 'gold' && (
-          <div className="grid grid-cols-2 gap-3">
-            <Field label={kind === 'stock' ? 'Kode saham' : 'Kode reksadana'}>{(id) => <Input id={id} value={symbol} onChange={(e) => setSymbol(e.target.value)} placeholder={kind === 'stock' ? 'BBCA' : 'SCHRODER'} />}</Field>
-            <Field label="Nama (opsional)">{(id) => <Input id={id} value={name} onChange={(e) => setName(e.target.value)} placeholder={kind === 'stock' ? 'Bank BCA' : 'Dana Prestasi'} />}</Field>
-          </div>
-        )}
-        {kind !== 'mutual_fund' && quote && (
-          <div className="flex items-center justify-between rounded-xl bg-secondary px-3.5 py-2.5 text-sm" data-testid="live-quote">
-            <span>Harga pasar <b className="num">{formatRupiah(quote.price)}</b>/{UNIT[kind]}</span>
-            <SourceBadge source={quote.source} />
-          </div>
-        )}
-        <Field label={`Jumlah (${UNIT[kind]})`} hint={kind === 'gold' ? 'Boleh desimal, mis. 2,5' : undefined}>{(id) => <Input id={id} inputMode="decimal" value={quantity} onChange={(e) => setQuantity(e.target.value.replace(/[^\d.,]/g, ''))} placeholder="0" />}</Field>
-        <Field label={kind === 'mutual_fund' ? 'NAV beli per unit' : `Harga beli per ${UNIT[kind]}`}>{(id) => <MoneyInput id={id} value={price} onChange={setPrice} />}</Field>
-        {quote && price === 0 && <button type="button" className="text-sm font-semibold text-primary" onClick={() => setPrice(quote.price)}>Pakai harga pasar</button>}
-        <Field label="Tanggal beli">{(id) => <Input id={id} type="date" value={date} onChange={(e) => setDate(e.target.value)} />}</Field>
-        <ErrorNote error={save.error} />
-        <Button type="submit" size="lg" shape="pill" className="w-full" disabled={!ok || save.isPending}>Simpan aset</Button>
-      </form>
+    <Sheet open={open} onClose={() => { reset(); onClose(); }} title={kind ? `Tambah ${KIND_LABEL[kind].toLowerCase()}` : 'Investasi apa?'}>
+      {!kind ? (
+        <ul className="divide-y divide-border" aria-label="Jenis investasi">
+          {KIND_CHOICES.map((c) => (
+            <li key={c.kind}>
+              <button type="button" onClick={() => { setKind(c.kind); setPrice(0); }} className="flex w-full items-center gap-3 py-3 text-left hover:bg-accent/50">
+                <IconTile icon={ASSET_ICON[c.kind]!} />
+                <span className="min-w-0 flex-1"><span className="block font-bold">{c.title}</span><span className="block text-sm text-muted-foreground">{c.text}</span></span>
+                <ChevronRight size={18} className="shrink-0 text-muted-foreground" aria-hidden />
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (ok) save.mutate(); }}>
+          <button type="button" onClick={() => setKind(null)} className="text-sm font-semibold text-primary">Ganti jenis</button>
+          {k !== 'gold' && k !== 'bond' && <InstrumentPicker kind={k} onPick={(i) => { setSymbol(i.symbol); setName(i.name); }} />}
+          {k !== 'gold' && (
+            <div className="grid grid-cols-2 gap-3">
+              <Field label={k === 'stock' ? 'Kode saham' : k === 'mutual_fund' ? 'Kode reksadana' : 'Kode seri'}>{(id) => <Input id={id} value={symbol} onChange={(e) => setSymbol(e.target.value)} placeholder={k === 'stock' ? 'BBCA' : k === 'fr' ? 'FR0096' : k === 'sbn' ? 'ORI026' : 'KODE'} />}</Field>
+              <Field label="Nama (opsional)">{(id) => <Input id={id} value={name} onChange={(e) => setName(e.target.value)} placeholder="Nama instrumen" />}</Field>
+            </div>
+          )}
+          {!manual && quote && (
+            <div className="flex items-center justify-between rounded-xl bg-secondary px-3.5 py-2.5 text-sm" data-testid="live-quote">
+              <span>Harga pasar <b className="num">{formatRupiah(quote.price)}</b>/{UNIT[k]}</span>
+              <SourceBadge source={quote.source} />
+            </div>
+          )}
+          <Field label={`Jumlah (${UNIT[k]})`} hint={k === 'gold' ? 'Boleh desimal, mis. 2,5' : undefined}>{(id) => <Input id={id} inputMode="decimal" value={quantity} onChange={(e) => setQuantity(e.target.value.replace(/[^\d.,]/g, ''))} placeholder="0" />}</Field>
+          <Field label={k === 'mutual_fund' ? 'NAV beli per unit' : `Harga beli per ${UNIT[k]}`}>{(id) => <MoneyInput id={id} value={price} onChange={setPrice} />}</Field>
+          {quote && price === 0 && <button type="button" className="text-sm font-semibold text-primary" onClick={() => setPrice(quote.price)}>Pakai harga pasar</button>}
+          <Field label="Tanggal beli">{(id) => <Input id={id} type="date" value={date} onChange={(e) => setDate(e.target.value)} />}</Field>
+          <ErrorNote error={save.error} />
+          <Button type="submit" size="lg" shape="pill" className="w-full" disabled={!ok || save.isPending}>Simpan aset</Button>
+        </form>
+      )}
     </Sheet>
   );
 }
@@ -147,13 +196,13 @@ export function HoldingDetailPage() {
           <div><dt className="text-muted-foreground">Jumlah</dt><dd className="num font-bold">{quantityFmt(h.quantity)} {UNIT[h.kind]}</dd></div>
           <div><dt className="text-muted-foreground">Modal</dt><dd className="num font-bold">{formatRupiah(h.cost)}</dd></div>
           <div><dt className="text-muted-foreground">Harga rata-rata</dt><dd className="num font-bold">{formatRupiah(h.avgCost)}</dd></div>
-          <div><dt className="text-muted-foreground">Harga {h.kind === 'mutual_fund' ? 'NAV' : 'pasar'}</dt><dd className="num font-bold">{formatRupiah(h.price)} <Change r={h.changePct} /></dd></div>
+          <div><dt className="text-muted-foreground">Harga {h.kind === 'mutual_fund' ? 'NAV' : isManualKind(h.kind) ? 'terakhir' : 'pasar'}</dt><dd className="num font-bold">{formatRupiah(h.price)} <Change r={h.changePct} /></dd></div>
         </dl>
         <div className="mt-3"><SourceBadge source={h.priceSource} asOf={h.priceAsOf} /></div>
         <div className="mt-4 grid grid-cols-3 gap-2">
           <Button size="sm" onClick={() => { setMode('buy'); setPrice(h.price); }}>Beli</Button>
           <Button size="sm" variant="secondary" onClick={() => { setMode('sell'); setPrice(h.price); }}>Jual</Button>
-          {h.kind === 'mutual_fund' ? <Button size="sm" variant="secondary" onClick={() => { setMode('nav'); setPrice(h.price); }}>Update NAV</Button> : <Button size="sm" variant="destructive" onClick={() => remove.mutate()}>Hapus</Button>}
+          {isManualKind(h.kind) ? <Button size="sm" variant="secondary" onClick={() => { setMode('nav'); setPrice(h.price); }}>Update NAV</Button> : <Button size="sm" variant="destructive" onClick={() => remove.mutate()}>Hapus</Button>}
         </div>
       </Card>
       <Card>
@@ -166,7 +215,7 @@ export function HoldingDetailPage() {
             </li>
           ))}
         </ul>
-        {h.kind === 'mutual_fund' && <Button size="sm" variant="destructive" className="mt-3" onClick={() => remove.mutate()}>Hapus aset</Button>}
+        {isManualKind(h.kind) && <Button size="sm" variant="destructive" className="mt-3" onClick={() => remove.mutate()}>Hapus aset</Button>}
       </Card>
       <Sheet open={mode !== null} onClose={() => setMode(null)} title={mode === 'sell' ? 'Jual aset' : mode === 'nav' ? 'Perbarui NAV' : 'Beli lagi'}>
         <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); (mode === 'nav' ? setNav : trade).mutate(); }}>
@@ -177,6 +226,44 @@ export function HoldingDetailPage() {
         </form>
       </Sheet>
     </div>
+  );
+}
+
+function GoldCards() {
+  const g = useQuery({ queryKey: ['gold'], queryFn: api.gold, refetchInterval: 5 * 60_000 });
+  const line = (label: string, sub: string, value: number | null | undefined, testid: string) => (
+    <li className="flex items-center justify-between gap-3 py-3" data-testid={testid}>
+      <div className="min-w-0"><p className="font-bold">{label}</p><p className="text-xs text-muted-foreground">{sub}</p></div>
+      <p className="num font-bold">{value ? `${formatRupiah(value)}/g` : 'Belum tersedia'}</p>
+    </li>
+  );
+  const a = g.data?.antam, w = g.data?.global;
+  return (
+    <>
+      <Card>
+        <div className="mb-1 flex items-center justify-between"><h2 className="font-bold">Emas Antam</h2>{a && <SourceBadge source="antam" asOf={a.asOf} />}</div>
+        {!g.data ? <Spinner /> : (
+          <>
+            <ul className="divide-y divide-border">
+              {line('Beli dari Antam', 'Harga emas batangan 1 gram', a?.sell, 'antam-sell')}
+              {line('Jual ke Antam', 'Harga buyback per gram', a?.buyback, 'antam-buyback')}
+            </ul>
+            {!a && <p className="mt-1 text-xs text-muted-foreground">Server belum bisa membaca harga dari logammulia.com. Situs Antam kadang menolak akses otomatis. Nilai emasmu memakai harga emas dunia sebagai gantinya.</p>}
+          </>
+        )}
+      </Card>
+      <Card>
+        <div className="mb-1 flex items-center justify-between"><h2 className="font-bold">Emas dunia</h2>{w && <SourceBadge source={w.source} asOf={w.asOf} />}</div>
+        {!g.data ? <Spinner /> : w ? (
+          <ul className="divide-y divide-border">
+            <li className="flex items-center justify-between gap-3 py-3" data-testid="global-gold">
+              <div><p className="font-bold">Harga dunia</p><p className="text-xs text-muted-foreground">${w.usdPerOunce.toLocaleString('en-US', { maximumFractionDigits: 2 })}/oz · kurs {formatRupiah(Math.round(w.usdIdr))}</p></div>
+              <div className="text-right"><p className="num font-bold">{formatRupiah(w.idrPerGram)}/g</p><Change r={w.changePct} /></div>
+            </li>
+          </ul>
+        ) : <p className="py-3 text-sm text-muted-foreground">Harga emas dunia belum tersedia saat ini.</p>}
+      </Card>
+    </>
   );
 }
 
@@ -192,13 +279,10 @@ export function MarketPage() {
   );
   return (
     <div className="space-y-4">
-      <PageHeader title="Pasar" subtitle="Harga emas dan saham pilihan" />
+      <PageHeader title="Pasar" subtitle="Emas Antam, emas dunia, dan saham pilihan" />
       {!m ? <Spinner /> : (
         <>
-          <Card>
-            <div className="mb-1 flex items-center justify-between"><h2 className="font-bold">Emas</h2>{m.gold && <SourceBadge source={m.gold.source} asOf={m.gold.asOf} />}</div>
-            {m.gold ? <ul>{row('Emas per gram', 'Estimasi dari harga emas dunia × kurs USD/IDR', m.gold, ASSET_ICON.gold!)}</ul> : <p className="py-3 text-sm text-muted-foreground">Harga emas belum tersedia saat ini.</p>}
-          </Card>
+          <GoldCards />
           <Card>
             <h2 className="mb-1 font-bold">Saham (IDX)</h2>
             {m.stocks.length === 0 ? <p className="py-3 text-sm text-muted-foreground">Harga saham belum tersedia saat ini.</p> : <ul className="divide-y divide-border">{m.stocks.map((s) => row(s.symbol, s.name, s, TrendingUp))}</ul>}

@@ -62,6 +62,9 @@
   * { @apply border-border outline-ring/50; }
   html, body, #root { min-height: 100%; }
   body { @apply bg-background text-foreground font-sans antialiased; }
+  /* Anything that does something gets the pointer cursor; disabled things do not. */
+  button:not(:disabled), [role='button']:not([aria-disabled='true']), [role='tab'], [role='combobox'], [role='option'], [role='menuitem'], [role='switch'], [role='checkbox'], [role='radio'], a[href], summary, label[for], select:not(:disabled), input[type='checkbox'], input[type='radio'], input[type='file'], input[type='date'], input[type='time'] { cursor: pointer; }
+  button:disabled, [aria-disabled='true'] { cursor: not-allowed; }
 }
 .num { font-variant-numeric: tabular-nums; }
 .pb-safe { padding-bottom: max(0.5rem, env(safe-area-inset-bottom)); }

@@ -74,6 +74,11 @@ export function buildServer(c: Container, config: Pick<Config, 'corsOrigin' | 'a
   server.post('/api/v1/auth/login', async (req) =>
     app.auth.login(z.object({ email: z.string(), password: z.string() }).parse(req.body)));
   server.get('/api/v1/market/overview', async () => app.market.overview());
+  server.get('/api/v1/market/gold', async () => app.market.gold());
+  server.get('/api/v1/market/instruments', async (req) => {
+    const q = z.object({ kind: z.enum(['stock', 'mutual_fund', 'bond', 'sbn', 'fr']), q: z.string().default('') }).parse(req.query);
+    return app.market.instruments(q.kind, q.q);
+  });
   server.get('/api/v1/market/quote', async (req) => {
     const q = z.object({ kind: z.enum(['gold', 'stock']), symbol: z.string().default('GOLD') }).parse(req.query);
     return { quote: await app.market.quote(q.kind, q.symbol) };
@@ -262,7 +267,7 @@ export function buildServer(c: Container, config: Pick<Config, 'corsOrigin' | 'a
     r.get('/api/v1/spaces/:sid/portfolio', async (req) => app.portfolio.get(req.userId, sid.parse(req.params).sid));
     r.post('/api/v1/spaces/:sid/holdings', async (req, reply) => {
       const body = z.object({
-        kind: z.enum(['gold', 'stock', 'mutual_fund']), symbol: z.string().default(''), name: z.string().default(''),
+        kind: z.enum(['gold', 'stock', 'mutual_fund', 'bond', 'sbn', 'fr']), symbol: z.string().default(''), name: z.string().default(''),
         quantity: z.number().positive(), price: money, date,
       }).parse(req.body);
       return reply.code(201).send({ holding: await app.portfolio.buy(req.userId, sid.parse(req.params).sid, body) });

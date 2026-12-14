@@ -3,7 +3,7 @@ import { useId, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { NativeSelect } from '@/components/ui/native-select';
+import { Select } from '@/components/ui/select';
 import { Progress } from '@/components/ui/progress';
 import { Sheet as SheetRoot, SheetContent } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -14,7 +14,7 @@ import { formatRupiah } from '../lib/format';
 export { Button } from '@/components/ui/button';
 export { Card } from '@/components/ui/card';
 export { Input } from '@/components/ui/input';
-export { NativeSelect as Select } from '@/components/ui/native-select';
+export { Select };
 export { cn as cx };
 
 export function PageHeader({ title, subtitle, action, back }: { title: string; subtitle?: string; action?: ReactNode; back?: ReactNode }) {

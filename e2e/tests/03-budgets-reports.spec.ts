@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { addTransaction, register, shot } from './helpers';
+import { pick, addTransaction, register, shot } from './helpers';
 
 test('anggaran: buat, pantau pemakaian, peringatan saat melebihi batas', async ({ page }) => {
   await register(page, 'Bayu');
@@ -9,7 +9,7 @@ test('anggaran: buat, pantau pemakaian, peringatan saat melebihi batas', async (
 
   await page.getByRole('button', { name: '+ Anggaran' }).click();
   const dlg = page.getByRole('dialog', { name: 'Atur anggaran' });
-  await dlg.getByLabel('Kategori').selectOption({ label: 'Makan & Minum' });
+  await pick(dlg, 'Kategori', 'Makan & Minum');
   await dlg.getByLabel('Batas per bulan').fill('500000');
   await dlg.getByRole('button', { name: 'Simpan anggaran' }).click();
   await expect(page.getByTestId('budget-item')).toHaveCount(1);

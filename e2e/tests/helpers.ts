@@ -1,10 +1,17 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const shotDir = resolve(dirname(fileURLToPath(import.meta.url)), '../screenshots');
 mkdirSync(shotDir, { recursive: true });
+
+/** Choose an option in the styled Select (a Radix combobox, not a native <select>). */
+export async function pick(scope: Locator | Page, label: string, option: string) {
+  const page = 'page' in scope ? scope.page() : scope;
+  await scope.getByLabel(label, { exact: true }).click();
+  await page.getByRole('option', { name: option, exact: true }).click();
+}
 
 /** Full-page screenshot saved under e2e/screenshots. */
 export async function shot(page: Page, name: string) {
@@ -43,8 +50,8 @@ export async function addTransaction(
   if (o.type) await dialog.getByRole('tab', { name: o.type }).click();
   await dialog.getByLabel('Nominal').fill(o.amount);
   if (o.category) await dialog.getByRole('button', { name: o.category }).click();
-  if (o.wallet) await dialog.getByLabel(o.type === 'Transfer' ? 'Dari dompet' : 'Dompet').selectOption({ label: o.wallet });
-  if (o.toWallet) await dialog.getByLabel('Ke dompet').selectOption({ label: o.toWallet });
+  if (o.wallet) await pick(dialog, o.type === 'Transfer' ? 'Dari dompet' : 'Dompet', o.wallet);
+  if (o.toWallet) await pick(dialog, 'Ke dompet', o.toWallet);
   if (o.date) await dialog.getByLabel('Tanggal').fill(o.date);
   if (o.note) await dialog.getByLabel('Catatan (opsional)').fill(o.note);
   await dialog.getByRole('button', { name: 'Simpan' }).click();

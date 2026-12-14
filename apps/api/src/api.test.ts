@@ -6,7 +6,7 @@ import type { Config } from './config.js';
 
 const config: Config = {
   port: 0, host: '127.0.0.1', databaseFile: ':memory:', jwtSecret: 'test', corsOrigin: true,
-  marketProvider: 'simulated', marketFallback: 'none', authRateLimit: 1000,
+  marketProvider: 'simulated', marketFallback: 'none', antamSellUrl: '', antamBuybackUrl: '', authRateLimit: 1000,
   geminiApiKey: null, geminiModel: 'x', receiptProvider: 'none',
   googleClientId: null, googleClientSecret: null, publicApiUrl: 'http://localhost', webUrl: '', gmailProvider: 'none', gmailSyncMinutes: 0, encryptionKey: 'test', trustProxy: false,
 };
@@ -153,6 +153,25 @@ describe('goals', () => {
 });
 
 describe('investments', () => {
+  it('serves the instrument catalog and tracks bonds with a manual price', async () => {
+    const { token, personal } = await signup('Ani');
+    const base = `/api/v1/spaces/${personal}`;
+    const cat = (await call('GET', '/api/v1/market/instruments?kind=stock&q=bbca', token)).body.items;
+    expect(cat[0]).toMatchObject({ symbol: 'BBCA', kind: 'stock' });
+    expect((await call('GET', '/api/v1/market/instruments?kind=gold&q=', token)).status).toBe(400);
+    const gold = (await call('GET', '/api/v1/market/gold', token)).body;
+    expect(gold.antam).toBeNull(); // simulated mode never invents an Antam price
+    expect(gold.global).toMatchObject({ source: 'simulated' });
+    for (const kind of ['sbn', 'fr', 'bond']) {
+      const r = await call('POST', `${base}/holdings`, token, { kind, symbol: kind === 'fr' ? 'FR0096' : kind === 'sbn' ? 'ORI026' : 'ABCD01', name: 'Seri', quantity: 10, price: 1_000_000, date: '2026-12-01' });
+      expect(r.status).toBe(201);
+      expect((await call('PUT', `${base}/holdings/${r.body.holding.id}/price`, token, { price: 1_010_000 })).status).toBe(200);
+    }
+    const pf = (await call('GET', `${base}/portfolio`, token)).body;
+    expect(pf.holdings).toHaveLength(3);
+    expect(pf.holdings.every((h: any) => h.priceSource === 'manual' && h.value === 10_100_000)).toBe(true);
+  });
+
   it('buys, averages, sells and values holdings with market quotes', async () => {
     const { token, personal } = await signup('Ani');
     const base = `/api/v1/spaces/${personal}`;

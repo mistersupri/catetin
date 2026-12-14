@@ -1,5 +1,5 @@
 import type {
-  AssetKind, Budget, Capture, CaptureStatus, Category, Debt, GmailConnection, Goal, Holding, HoldingTrade, Member, MemberView, Quote, Space,
+  AntamPrice, AssetKind, GlobalGold, Budget, Capture, CaptureStatus, Category, Debt, GmailConnection, Goal, Holding, HoldingTrade, Member, MemberView, Quote, Space,
   Transaction, TransactionType, User, Wallet,
 } from '../domain/entities.js';
 
@@ -118,6 +118,13 @@ export interface MarketDataProvider {
   getQuote(kind: AssetKind, symbol: string): Promise<Quote | null>;
 }
 
+export interface GoldPriceSource {
+  /** Antam sell and buyback price per gram, or null when the page cannot be read. */
+  antam(): Promise<AntamPrice | null>;
+  /** World gold price in USD/oz and Rupiah/gram, or null when unavailable. */
+  global(): Promise<GlobalGold | null>;
+}
+
 export interface EmailMessage {
   id: string;
   from: string;
@@ -180,6 +187,7 @@ export interface Deps {
   ids: IdGenerator;
   clock: Clock;
   market: MarketDataProvider;
+  gold?: GoldPriceSource;
   /** Optional: receipt OCR is only available when a scanner is configured. */
   receipts?: ReceiptScanner;
   /** Optional: Gmail integration is only available when a client and secret box are configured. */
