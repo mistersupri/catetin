@@ -50,3 +50,49 @@ export async function addTransaction(
   await dialog.getByRole('button', { name: 'Simpan' }).click();
   await expect(dialog).toBeHidden();
 }
+
+/**
+ * Pretend to be the Android app: Capacitor decides it is native when `window.androidBridge` exists,
+ * and plugin calls go through `androidBridge.postMessage`. Here the native side is faked in JS, so this
+ * covers the web half of the Android features (the Java half is compiled by the CI APK build).
+ */
+export async function asAndroid(page: Page, opts: { listenerEnabled: boolean }) {
+  await page.addInitScript((o) => {
+    const now = Date.now();
+    const state = {
+      enabled: o.listenerEnabled,
+      items: [
+        { id: 'a', app: 'com.gojek.gopay', title: 'GoPay', text: 'Pembayaran GoFood Rp45.000 berhasil', postedAt: now - 60_000 },
+        { id: 'b', app: 'com.bca', title: 'BCA mobile', text: 'Transfer masuk Rp 1.250.000,00 dari BUDI', postedAt: now - 120_000 },
+        { id: 'c', app: 'com.shopee.id', title: 'Promo', text: 'Diskon sampai Rp50.000 untukmu', postedAt: now - 180_000 },
+      ],
+      calls: [] as string[],
+    };
+    (window as unknown as { __native: typeof state }).__native = state;
+    // `androidBridge` makes Capacitor report the android platform; nativePromise/nativeCallback are what
+    // the native WebView bridge normally injects, answered here by a JS fake of the Java plugin.
+    const w = window as unknown as Record<string, unknown>;
+    w.androidBridge = { postMessage() {} };
+    w.Capacitor = {
+      nativePromise: async (plugin: string, method: string, options: { id?: string; url?: string }) => {
+        state.calls.push(`${plugin}.${method}`);
+        if (plugin === 'Browser' && method === 'open') { window.location.assign((options as { url?: string }).url ?? '/'); return {}; }
+        if (plugin !== 'NotificationCapture') return {};
+        if (method === 'status') return { enabled: state.enabled };
+        if (method === 'pending') return { items: state.items };
+        if (method === 'dismiss') state.items = state.items.filter((i) => i.id !== options.id);
+        if (method === 'openSettings') state.enabled = true;
+        return {};
+      },
+      nativeCallback: () => 'listener-id',
+      PluginHeaders: [
+        { name: 'NotificationCapture', methods: ['status', 'openSettings', 'pending', 'dismiss'].map((name) => ({ name, rtype: 'promise' })) },
+        { name: 'App', methods: [{ name: 'addListener' }, { name: 'exitApp', rtype: 'promise' }] },
+        { name: 'Browser', methods: [{ name: 'open', rtype: 'promise' }] },
+        { name: 'StatusBar', methods: ['setStyle', 'setBackgroundColor'].map((name) => ({ name, rtype: 'promise' })) },
+      ],
+    };
+    localStorage.setItem('catetin.apiUrl', location.origin); // dev server proxies /api to the test API
+  }, opts);
+}
+

@@ -38,6 +38,9 @@ export default defineConfig({
         DATABASE_FILE: resolve(dataDir, 'e2e.db'),
         MARKET_PROVIDER: 'simulated',
         RECEIPT_PROVIDER: 'simulated',
+        GMAIL_PROVIDER: 'simulated',
+        PUBLIC_API_URL: `http://localhost:${WEB_PORT}`, // the dev server proxies /api, so Google's redirect lands in the browser
+        WEB_URL: `http://localhost:${WEB_PORT}`,
         AUTH_RATE_LIMIT: '10000',
         JWT_SECRET: 'e2e-secret',
       },

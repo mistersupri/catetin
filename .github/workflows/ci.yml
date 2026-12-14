@@ -60,3 +60,43 @@ jobs:
           name: catetin-debug-apk
           path: apps/web/android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14
+
+  docker:
+    # Builds both production images and boots the API image, so a broken Dockerfile is caught on the PR, not after merge.
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile.api
+          load: true
+          tags: catetin-api:ci
+          cache-from: type=gha,scope=api
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile.web
+          load: true
+          tags: catetin-web:ci
+          cache-from: type=gha,scope=web
+      - name: Boot the API image like production
+        run: |
+          docker run -d --name api -p 3001:3001 -e JWT_SECRET=$(openssl rand -hex 32) -e MARKET_PROVIDER=simulated -e TRUST_PROXY=true catetin-api:ci
+          for i in $(seq 1 30); do curl -fsS localhost:3001/health && break; sleep 1; done
+          curl -fsS localhost:3001/health
+          test "$(docker exec api id -u)" != "0"   # not root
+          docker exec api node dist/backup.js
+          docker inspect --format '{{.State.Health.Status}}' api || true
+      - name: Web image serves the app and proxies the API
+        run: |
+          docker network create ci
+          docker network connect --alias api ci api
+          docker run -d --name web --network ci -p 8080:80 catetin-web:ci
+          for i in $(seq 1 30); do curl -fsS localhost:8080/healthz && break; sleep 1; done
+          curl -fsS localhost:8080/ | grep -q '<div id="root">'
+          curl -fsS localhost:8080/kotak-masuk | grep -q '<div id="root">'   # SPA fallback
+          curl -fsS localhost:8080/api/v1/market/overview -o /dev/null -D - | grep -i 'cache-control: no-store'
+          curl -fsSI localhost:8080/ | grep -i 'content-security-policy'

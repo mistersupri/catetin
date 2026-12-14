@@ -1,6 +1,6 @@
 import type {
   BudgetStatus, Category, Debt, DebtKind, Goal, HoldingTrade, HoldingView, MemberView, Portfolio, PublicUser, Quote,
-  ScannedReceipt, Space, TransactionType, TransactionView, WalletType, WalletView,
+  CaptureStatus, CaptureView, IngestResult, ScannedReceipt, Space, TransactionType, TransactionView, WalletType, WalletView,
 } from '@catetin/core';
 
 import { serverUrl } from './platform';
@@ -69,9 +69,19 @@ export interface MonthlyReport {
 }
 export interface CategoryTotal { categoryId: string; name: string; icon: string; amount: number; share: number }
 export interface SpaceListItem extends Space { role: 'owner' | 'member'; memberCount: number }
+export interface NotificationDraft {
+  externalId: string; type: 'expense' | 'income'; amount: number; merchant: string; note?: string;
+  categoryId?: string | null; occurredAt: string; reference?: string | null;
+}
+export type GmailStatus =
+  | { available: boolean; readsWithAi: boolean; connected: false }
+  | { available: boolean; readsWithAi: boolean; connected: true; email: string; spaceId: string; lastSyncAt: string | null };
+
 export interface NewTransaction {
   type: TransactionType; amount: number; walletId: string; toWalletId?: string | null;
   categoryId?: string | null; note?: string; date: string; id?: string;
+  /** Confirms an automatic capture (notification / Gmail) when saved. */
+  captureId?: string;
 }
 export interface MarketOverview { gold: Quote | null; stocks: Array<Quote & { name: string }> }
 
@@ -94,6 +104,15 @@ export const api = {
   wallets: (id: string) => get<{ wallets: WalletView[] }>(`${s(id)}/wallets`),
   createWallet: (id: string, b: { name: string; type: WalletType; initialBalance: number }) => post(`${s(id)}/wallets`, b),
   deleteWallet: (id: string, wid: string) => del(`${s(id)}/wallets/${wid}`),
+  captures: (id: string, status: CaptureStatus) => get<{ captures: CaptureView[] }>(`${s(id)}/captures?status=${status}`),
+  captureCounts: (id: string) => get<{ pending: number; duplicates: number }>(`${s(id)}/captures/counts`),
+  ingestCaptures: (id: string, items: NotificationDraft[]) => post<IngestResult>(`${s(id)}/captures/batch`, { items }),
+  dismissCapture: (id: string, cid: string) => post<void>(`${s(id)}/captures/${cid}/dismiss`),
+  restoreCapture: (id: string, cid: string) => post<void>(`${s(id)}/captures/${cid}/restore`),
+  gmailStatus: () => get<GmailStatus>('/gmail/status'),
+  gmailConnect: (spaceId: string) => post<{ url: string }>('/gmail/connect', { spaceId }),
+  gmailSync: () => post<IngestResult & { fetched: number }>('/gmail/sync'),
+  gmailDisconnect: () => del('/gmail'),
   receiptsAvailable: () => get<{ available: boolean }>('/receipts/status'),
   scanReceipt: (id: string, image: { mimeType: string; image: string }) => post<{ receipt: ScannedReceipt }>(`${s(id)}/receipts/scan`, image),
   categories: (id: string) => get<{ categories: Category[] }>(`${s(id)}/categories`),

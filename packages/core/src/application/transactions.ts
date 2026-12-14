@@ -15,6 +15,8 @@ export interface RecordTransactionInput {
   date: string;
   /** Client-generated id; makes retries (e.g. offline queue) idempotent. */
   id?: string;
+  /** Set when this entry confirms an automatic capture (notification / Gmail). */
+  captureId?: string;
 }
 
 export interface TransactionView extends Transaction {
@@ -77,7 +79,13 @@ export function transactionUseCases(d: Deps) {
         toWalletId, categoryId, note: (input.note ?? '').trim().slice(0, 200), date: input.date,
         createdBy: userId, createdAt: d.clock.now().toISOString(),
       };
+      let capture = null;
+      if (input.captureId) {
+        capture = await d.captures.findById(input.captureId);
+        if (!capture || capture.spaceId !== spaceId) throw validation('Catatan otomatis tidak ditemukan');
+      }
       await d.transactions.create(tx);
+      if (capture && capture.status !== 'accepted') await d.captures.update({ ...capture, status: 'accepted', transactionId: tx.id });
       return tx;
     },
 

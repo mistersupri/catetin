@@ -1,0 +1,10 @@
+**/node_modules
+**/dist
+.git
+.github
+e2e
+**/*.db
+**/*.db-*
+.env
+apps/web/android
+**/coverage

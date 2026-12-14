@@ -2,7 +2,8 @@ import { createApplication, type Application, type Deps } from '@catetin/core';
 import type { Config } from './config.js';
 import { openDatabase } from './infrastructure/sqlite/database.js';
 import { sqliteRepositories } from './infrastructure/sqlite/repositories.js';
-import { hmacTokens, scryptHasher, uuidGenerator } from './infrastructure/security/crypto.js';
+import { aesSecretBox, hmacTokens, scryptHasher, uuidGenerator } from './infrastructure/security/crypto.js';
+import { GeminiEmailExtractor, GoogleGmailClient, SimulatedGmailClient } from './infrastructure/gmail/clients.js';
 import { GeminiReceiptScanner, SimulatedReceiptScanner } from './infrastructure/receipts/scanners.js';
 import { CachedMarketProvider, SimulatedMarketProvider, YahooMarketProvider } from './infrastructure/market/providers.js';
 
@@ -30,6 +31,12 @@ export function buildContainer(config: Config, overrides: Partial<Deps> = {}): C
     receipts: config.receiptProvider === 'simulated' ? new SimulatedReceiptScanner()
       : config.receiptProvider === 'gemini' && config.geminiApiKey ? new GeminiReceiptScanner(config.geminiApiKey, config.geminiModel)
       : undefined,
+    secrets: aesSecretBox(config.encryptionKey),
+    gmail: config.gmailProvider === 'simulated' ? new SimulatedGmailClient(`${config.publicApiUrl}/api/v1/gmail/callback`)
+      : config.gmailProvider === 'google' && config.googleClientId && config.googleClientSecret
+        ? new GoogleGmailClient(config.googleClientId, config.googleClientSecret, `${config.publicApiUrl}/api/v1/gmail/callback`)
+        : undefined,
+    emailExtractor: config.geminiApiKey && config.gmailProvider !== 'simulated' ? new GeminiEmailExtractor(config.geminiApiKey, config.geminiModel) : undefined,
     ...overrides,
   };
   return { app: createApplication(deps), tokens: deps.tokens, close: () => db.close() };

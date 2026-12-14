@@ -1,0 +1,64 @@
+# Production stack: Caddy (automatic HTTPS) -> web (nginx + app) -> api (+ daily backups).
+# Usage: copy this folder to the server, `cp .env.example .env`, edit it, then `docker compose up -d`.
+name: catetin
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      CATETIN_DOMAIN: ${CATETIN_DOMAIN:?set CATETIN_DOMAIN in .env}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      web: { condition: service_healthy }
+
+  web:
+    image: ghcr.io/${CATETIN_REPO:-mistersupri/catetin}-web:${CATETIN_VERSION:-latest}
+    restart: unless-stopped
+    depends_on:
+      api: { condition: service_healthy }
+
+  api:
+    image: ghcr.io/${CATETIN_REPO:-mistersupri/catetin}-api:${CATETIN_VERSION:-latest}
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env (openssl rand -hex 32)}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
+      TRUST_PROXY: "true" # nginx and Caddy sit in front; needed for per-client login rate limits
+      CORS_ORIGIN: ${CORS_ORIGIN:-}
+      MARKET_PROVIDER: ${MARKET_PROVIDER:-yahoo}
+      MARKET_FALLBACK: ${MARKET_FALLBACK:-none}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      PUBLIC_API_URL: https://${CATETIN_DOMAIN}
+      WEB_URL: https://${CATETIN_DOMAIN}
+      GMAIL_SYNC_MINUTES: ${GMAIL_SYNC_MINUTES:-15}
+    volumes: [catetin-data:/data]
+    stop_grace_period: 20s
+
+  # Consistent snapshot of the database once a day into /data/backups, keeping BACKUP_KEEP of them.
+  # Copy them off this server too (see DEPLOY.md): a backup on the same disk is not a backup.
+  backup:
+    image: ghcr.io/${CATETIN_REPO:-mistersupri/catetin}-api:${CATETIN_VERSION:-latest}
+    restart: unless-stopped
+    entrypoint: ["sh", "-c", "while true; do node dist/backup.js || true; sleep 86400; done"]
+    environment:
+      DATABASE_FILE: /data/catetin.db
+      BACKUP_DIR: /data/backups
+      BACKUP_KEEP: ${BACKUP_KEEP:-14}
+    volumes: [catetin-data:/data]
+    depends_on:
+      api: { condition: service_healthy }
+
+volumes:
+  catetin-data:
+  caddy-data:
+  caddy-config:

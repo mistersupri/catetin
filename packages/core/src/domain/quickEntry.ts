@@ -1,3 +1,4 @@
+import { extractReference } from './dedupe.js';
 import type { Category, TransactionType } from './entities.js';
 
 export interface QuickEntry {
@@ -7,6 +8,8 @@ export interface QuickEntry {
   note: string;
   /** YYYY-MM-DD, when the source (e.g. a receipt) states one. */
   date?: string;
+  /** Bank/merchant reference number, when the source text had one. */
+  reference?: string | null;
 }
 
 const MULTIPLIER: Record<string, number> = { rb: 1e3, ribu: 1e3, k: 1e3, jt: 1e6, juta: 1e6 };
@@ -82,7 +85,7 @@ export function streakDays(dates: Iterable<string>, today: string): number {
 }
 
 const NOTIF_AMOUNT = /rp\.?\s*(\d{1,3}(?:[.,]\d{3})+|\d+)(?:[.,]\d{1,2})?(?![\d])/gi;
-const NOTIF_INCOME = /\b(diterima|menerima|terima|transfer masuk|dana masuk|saldo masuk|top ?up berhasil|cashback|refund|pengembalian dana|kredit)\b/i;
+const NOTIF_INCOME = /\b(diterima|menerima|transfer masuk|dana masuk|saldo masuk|uang masuk|top ?up berhasil|cashback|refund|pengembalian dana)\b/i;
 const NOTIF_EXPENSE = /\b(pembayaran|membayar|dibayar|bayar|pembelian|belanja|transfer keluar|transfer ke|kirim|dikirim|debit|penarikan|tarik tunai|transaksi (?:berhasil|di)|purchase)\b/i;
 
 /**
@@ -102,5 +105,5 @@ export function parseNotification(title: string, body: string, categories: Categ
   if (income === expense) return null; // neither or both: ambiguous
   const type: TransactionType = income ? 'income' : 'expense';
   const guess = parseQuickEntry(text, categories);
-  return { type, amount, categoryId: guess.type === type ? guess.categoryId : null, note: (title || body).slice(0, 80) };
+  return { type, amount, categoryId: guess.type === type ? guess.categoryId : null, note: (title || body).slice(0, 80), reference: extractReference(text) };
 }

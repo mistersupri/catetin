@@ -1,6 +1,6 @@
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import type {
-  Budget, BudgetRepository, Category, Debt, DebtRepository, CategoryRepository, Deps, Goal, GoalRepository, Holding,
+  Capture, CaptureRepository, GmailConnection, GmailConnectionRepository, Budget, BudgetRepository, Category, Debt, DebtRepository, CategoryRepository, Deps, Goal, GoalRepository, Holding,
   HoldingRepository, HoldingTrade, Member, MemberView, Space, SpaceRepository, Transaction,
   TransactionFilter, TransactionRepository, User, UserRepository, Wallet, WalletRepository,
 } from '@catetin/core';
@@ -58,9 +58,23 @@ const toDebt = (r: Row): Debt => ({
   note: r.note as string, createdBy: r.created_by as string, createdAt: r.created_at as string,
 });
 
+const toCapture = (r: Row): Capture => ({
+  id: r.id as string, spaceId: r.space_id as string, userId: r.user_id as string, source: r.source as Capture['source'],
+  externalId: r.external_id as string, type: r.type as Capture['type'], amount: r.amount as number,
+  merchant: r.merchant as string, note: r.note as string, categoryId: (r.category_id as string) ?? null,
+  occurredAt: r.occurred_at as string, reference: (r.reference as string) ?? null, status: r.status as Capture['status'],
+  duplicateOf: (r.duplicate_of as string) ?? null, transactionId: (r.transaction_id as string) ?? null,
+  createdAt: r.created_at as string,
+});
+const toGmail = (r: Row): GmailConnection => ({
+  userId: r.user_id as string, spaceId: r.space_id as string, email: r.email as string,
+  refreshTokenEnc: r.refresh_token_enc as string, connectedAt: r.connected_at as string,
+  lastSyncAt: (r.last_sync_at as string) ?? null,
+});
+
 export function sqliteRepositories(db: DatabaseSync): Pick<
   Deps,
-  'users' | 'spaces' | 'wallets' | 'categories' | 'transactions' | 'budgets' | 'goals' | 'holdings' | 'debts'
+  'users' | 'spaces' | 'wallets' | 'categories' | 'transactions' | 'budgets' | 'goals' | 'holdings' | 'debts' | 'captures' | 'gmailConnections'
 > {
   const users: UserRepository = {
     async create(u) {
@@ -300,5 +314,52 @@ export function sqliteRepositories(db: DatabaseSync): Pick<
     },
   };
 
-  return { users, spaces, wallets, categories, transactions, budgets, goals, holdings, debts };
+  const captures: CaptureRepository = {
+    async insertIfNew(c) {
+      const r = db.prepare(
+        `INSERT OR IGNORE INTO captures (id,space_id,user_id,source,external_id,type,amount,merchant,note,category_id,occurred_at,reference,status,duplicate_of,transaction_id,created_at)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      ).run(c.id, c.spaceId, c.userId, c.source, c.externalId, c.type, c.amount, c.merchant, c.note, c.categoryId,
+        c.occurredAt, c.reference, c.status, c.duplicateOf, c.transactionId, c.createdAt);
+      return Number(r.changes) > 0;
+    },
+    async findById(id) {
+      const r = one(db, 'SELECT * FROM captures WHERE id = ?', id);
+      return r && toCapture(r);
+    },
+    async listBySpace(spaceId, status, limit) {
+      return all(db, 'SELECT * FROM captures WHERE space_id = ? AND status = ? ORDER BY occurred_at DESC LIMIT ?', spaceId, status, limit).map(toCapture);
+    },
+    async listSince(spaceId, sinceIso) {
+      return all(db, "SELECT * FROM captures WHERE space_id = ? AND status != 'dismissed' AND occurred_at >= ?", spaceId, sinceIso).map(toCapture);
+    },
+    async countByStatus(spaceId, status) {
+      return (one(db, 'SELECT COUNT(*) AS n FROM captures WHERE space_id = ? AND status = ?', spaceId, status)!.n as number);
+    },
+    async update(c) {
+      run(db, 'UPDATE captures SET status = ?, duplicate_of = ?, transaction_id = ?, category_id = ? WHERE id = ?',
+        c.status, c.duplicateOf, c.transactionId, c.categoryId, c.id);
+    },
+  };
+
+  const gmailConnections: GmailConnectionRepository = {
+    async upsert(c) {
+      run(db, `INSERT INTO gmail_connections (user_id,space_id,email,refresh_token_enc,connected_at,last_sync_at) VALUES (?,?,?,?,?,?)
+        ON CONFLICT(user_id) DO UPDATE SET space_id=excluded.space_id, email=excluded.email, refresh_token_enc=excluded.refresh_token_enc,
+        connected_at=excluded.connected_at, last_sync_at=excluded.last_sync_at`,
+      c.userId, c.spaceId, c.email, c.refreshTokenEnc, c.connectedAt, c.lastSyncAt);
+    },
+    async findByUser(userId) {
+      const r = one(db, 'SELECT * FROM gmail_connections WHERE user_id = ?', userId);
+      return r && toGmail(r);
+    },
+    async listAll() {
+      return all(db, 'SELECT * FROM gmail_connections').map(toGmail);
+    },
+    async delete(userId) {
+      run(db, 'DELETE FROM gmail_connections WHERE user_id = ?', userId);
+    },
+  };
+
+  return { users, spaces, wallets, categories, transactions, budgets, goals, holdings, debts, captures, gmailConnections };
 }

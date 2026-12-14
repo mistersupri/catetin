@@ -10,11 +10,29 @@ export interface Config {
   geminiApiKey: string | null;
   geminiModel: string;
   receiptProvider: 'gemini' | 'simulated' | 'none';
+  googleClientId: string | null;
+  googleClientSecret: string | null;
+  /** Public address of this API, used for the Google redirect URI. */
+  publicApiUrl: string;
+  /** Where the browser lands after Google sign-in (the web app). Empty = same origin. */
+  webUrl: string;
+  gmailProvider: 'google' | 'simulated' | 'none';
+  gmailSyncMinutes: number;
+  /** Key for encrypting stored OAuth tokens. Defaults to the JWT secret. */
+  encryptionKey: string;
+  /** Trust X-Forwarded-For from the reverse proxy (needed for per-client rate limits behind nginx/Caddy). */
+  trustProxy: boolean;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const production = env.NODE_ENV === 'production';
-  if (production && !env.JWT_SECRET) throw new Error('JWT_SECRET is required in production');
+  if (production) {
+    const secret = env.JWT_SECRET ?? '';
+    if (!secret) throw new Error('JWT_SECRET is required in production');
+    if (secret.length < 32 || /^(change|secret|dev-only)/i.test(secret)) {
+      throw new Error('JWT_SECRET must be a random string of at least 32 characters (try: openssl rand -hex 32)');
+    }
+  }
   return {
     port: Number(env.PORT ?? 3001),
     host: env.HOST ?? '0.0.0.0',
@@ -26,6 +44,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     authRateLimit: Number(env.AUTH_RATE_LIMIT ?? 20),
     geminiApiKey: env.GEMINI_API_KEY || null,
     geminiModel: env.GEMINI_MODEL || 'gemini-2.5-flash',
+    googleClientId: env.GOOGLE_CLIENT_ID || null,
+    googleClientSecret: env.GOOGLE_CLIENT_SECRET || null,
+    publicApiUrl: (env.PUBLIC_API_URL ?? `http://localhost:${env.PORT ?? 3001}`).replace(/\/+$/, ''),
+    webUrl: (env.WEB_URL ?? '').replace(/\/+$/, ''),
+    gmailProvider: env.GMAIL_PROVIDER === 'simulated' ? 'simulated' : env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET ? 'google' : 'none',
+    trustProxy: env.TRUST_PROXY === 'true',
+    encryptionKey: env.ENCRYPTION_KEY || env.JWT_SECRET || 'dev-only-insecure-secret',
+    gmailSyncMinutes: Number(env.GMAIL_SYNC_MINUTES ?? 15),
     receiptProvider: env.RECEIPT_PROVIDER === 'simulated' ? 'simulated' : env.GEMINI_API_KEY ? 'gemini' : 'none',
   };
 }
