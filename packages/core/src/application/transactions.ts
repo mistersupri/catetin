@@ -1,6 +1,7 @@
 import { notFound, validation } from '../domain/errors.js';
 import { assertDate } from '../domain/dates.js';
 import { assertPositiveInt } from '../domain/money.js';
+import { stableHash, type ImportDraft } from '../domain/csvImport.js';
 import type { Category, Transaction, TransactionType } from '../domain/entities.js';
 import type { Deps, TransactionFilter } from './ports.js';
 import { requireMember } from './access.js';
@@ -100,6 +101,54 @@ export function transactionUseCases(d: Deps) {
       const tx = await d.transactions.findById(id);
       if (!tx || tx.spaceId !== spaceId) throw notFound('Transaksi tidak ditemukan');
       await d.transactions.delete(id);
+    },
+
+    /**
+     * Adds rows read from a bank or e-wallet export, without categories. Each row gets an id derived from its
+     * content, so importing the same file twice adds nothing the second time.
+     */
+    async importRows(userId: string, spaceId: string, input: { walletId: string; rows: ImportDraft[] }) {
+      await requireMember(d, spaceId, userId);
+      const wallet = await d.wallets.findById(input.walletId);
+      if (!wallet || wallet.spaceId !== spaceId) throw validation('Dompet tidak valid');
+      if (input.rows.length === 0) throw validation('Tidak ada baris untuk diimpor');
+      if (input.rows.length > 2000) throw validation('Maksimal 2.000 baris sekali impor');
+      const seen = new Map<string, number>();
+      let added = 0, duplicates = 0;
+      for (const r of input.rows) {
+        assertPositiveInt(r.amount);
+        assertDate(r.date);
+        if (r.type !== 'expense' && r.type !== 'income') throw validation('Jenis baris tidak valid');
+        const key = [spaceId, wallet.id, r.date, r.type, r.amount, r.note].join('|');
+        const n = (seen.get(key) ?? 0) + 1;
+        seen.set(key, n);
+        const id = `imp-${stableHash(key)}-${n}`;
+        if (await d.transactions.findById(id)) { duplicates++; continue; }
+        await d.transactions.create({
+          id, spaceId, type: r.type, amount: r.amount, walletId: wallet.id, toWalletId: null, categoryId: null,
+          note: r.note.trim().slice(0, 200), date: r.date, createdBy: userId, createdAt: d.clock.now().toISOString(),
+        });
+        added++;
+      }
+      return { added, duplicates };
+    },
+
+    /** Records still waiting for a category, newest first. */
+    async uncategorized(userId: string, spaceId: string) {
+      await requireMember(d, spaceId, userId);
+      const txs = await d.transactions.list(spaceId, { uncategorized: true, limit: 500 });
+      return { count: txs.length, total: txs.reduce((s, t) => s + t.amount, 0), items: await enrichTransactions(d, spaceId, txs) };
+    },
+
+    async setCategory(userId: string, spaceId: string, id: string, categoryId: string) {
+      await requireMember(d, spaceId, userId);
+      const tx = await d.transactions.findById(id);
+      if (!tx || tx.spaceId !== spaceId) throw notFound('Transaksi tidak ditemukan');
+      if (tx.type === 'transfer') throw validation('Transfer tidak punya kategori');
+      const cat = await d.categories.findById(categoryId);
+      if (!cat || cat.spaceId !== spaceId) throw validation('Kategori tidak valid');
+      if (cat.type !== tx.type) throw validation('Jenis kategori tidak sesuai dengan transaksi');
+      await d.transactions.setCategory(id, cat.id);
     },
 
     async categories(userId: string, spaceId: string) {

@@ -10,6 +10,9 @@ import { DebtsPage } from './pages/Debts';
 import { GoalsPage } from './pages/Goals';
 import { InboxPage } from './pages/Inbox';
 import { RemindersPage } from './pages/Reminders';
+import { DailyReminderPage } from './pages/DailyReminder';
+import { ImportPage } from './pages/Import';
+import { CategorizePage } from './pages/Categorize';
 import { HoldingDetailPage, InvestmentsPage, MarketPage } from './pages/Investments';
 import { ReportsPage } from './pages/Reports';
 import { SpacesPage } from './pages/Spaces';
@@ -37,6 +40,9 @@ export function App() {
         <Route path="investasi/:id" element={<HoldingDetailPage />} />
         <Route path="pasar" element={<MarketPage />} />
         <Route path="pengingat" element={<RemindersPage />} />
+        <Route path="pengingat-harian" element={<DailyReminderPage />} />
+        <Route path="impor" element={<ImportPage />} />
+        <Route path="beri-kategori" element={<CategorizePage />} />
         <Route path="dompet" element={<WalletsPage />} />
         <Route path="tujuan" element={<GoalsPage />} />
         <Route path="hutang" element={<DebtsPage />} />

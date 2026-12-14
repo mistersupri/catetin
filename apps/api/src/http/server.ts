@@ -200,6 +200,20 @@ export function buildServer(c: Container, config: Pick<Config, 'corsOrigin' | 'a
       const { month: _m, ...rest } = q;
       return { transactions: await app.transactions.list(req.userId, sid.parse(req.params).sid, { ...rest, ...range }) };
     });
+    r.get('/api/v1/spaces/:sid/transactions/uncategorized', async (req) => app.transactions.uncategorized(req.userId, sid.parse(req.params).sid));
+    r.post('/api/v1/spaces/:sid/transactions/import', { bodyLimit: 1_000_000 }, async (req) => {
+      const body = z.object({
+        walletId: z.string(),
+        rows: z.array(z.object({ date, type: z.enum(['expense', 'income']), amount: money, note: z.string().max(200).default('') })).max(2000),
+      }).parse(req.body);
+      return app.transactions.importRows(req.userId, sid.parse(req.params).sid, body);
+    });
+    r.put('/api/v1/spaces/:sid/transactions/:id/category', async (req) => {
+      const p = sid.extend(id.shape).parse(req.params);
+      const body = z.object({ categoryId: z.string() }).parse(req.body);
+      await app.transactions.setCategory(req.userId, p.sid, p.id, body.categoryId);
+      return { ok: true };
+    });
     r.post('/api/v1/spaces/:sid/transactions', async (req, reply) => {
       const body = z.object({
         type: z.enum(['expense', 'income', 'transfer']), amount: money, walletId: z.string(),

@@ -1,5 +1,5 @@
 import type {
-  AntamPrice, AssetKind, BudgetRollover, ReminderItem, ReminderKind, ReminderRepeat, BudgetStatus, Category, GlobalGold, Instrument, Debt, DebtKind, Goal, HoldingTrade, HoldingView, MemberView, Portfolio, PublicUser, Quote,
+  AntamPrice, AssetKind, ImportDraft, BudgetRollover, ReminderItem, ReminderKind, ReminderRepeat, BudgetStatus, Category, GlobalGold, Instrument, Debt, DebtKind, Goal, HoldingTrade, HoldingView, MemberView, Portfolio, PublicUser, Quote,
   CaptureStatus, CaptureView, IngestResult, ScannedReceipt, Space, TransactionType, TransactionView, WalletType, WalletView,
 } from '@catetin/core';
 
@@ -118,6 +118,9 @@ export const api = {
   gmailDisconnect: () => del('/gmail'),
   receiptsAvailable: () => get<{ available: boolean }>('/receipts/status'),
   scanReceipt: (id: string, image: { mimeType: string; image: string }) => post<{ receipt: ScannedReceipt }>(`${s(id)}/receipts/scan`, image),
+  uncategorized: (id: string) => get<{ count: number; total: number; items: TransactionView[] }>(`${s(id)}/transactions/uncategorized`),
+  setCategory: (id: string, tid: string, categoryId: string) => put<{ ok: true }>(`${s(id)}/transactions/${tid}/category`, { categoryId }),
+  importRows: (id: string, b: { walletId: string; rows: ImportDraft[] }) => post<{ added: number; duplicates: number }>(`${s(id)}/transactions/import`, b),
   categories: (id: string) => get<{ categories: Category[] }>(`${s(id)}/categories`),
 
   transactions: (id: string, q: { month?: string; type?: string; limit?: number } = {}) => {

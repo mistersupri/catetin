@@ -182,6 +182,9 @@ export function sqliteRepositories(db: DatabaseSync): Pick<
     async delete(id) {
       run(db, 'DELETE FROM transactions WHERE id = ?', id);
     },
+    async setCategory(id, categoryId) {
+      run(db, 'UPDATE transactions SET category_id = ? WHERE id = ?', categoryId, id);
+    },
     async list(spaceId, f: TransactionFilter = {}) {
       const where = ['space_id = ?'];
       const params: SQLInputValue[] = [spaceId];
@@ -194,6 +197,7 @@ export function sqliteRepositories(db: DatabaseSync): Pick<
       add('(wallet_id = ? OR to_wallet_id = ?)', f.walletId);
       if (f.walletId) params.push(f.walletId);
       add('category_id = ?', f.categoryId);
+      if (f.uncategorized) where.push("category_id IS NULL AND type != 'transfer'");
       const limit = f.limit && f.limit > 0 ? ` LIMIT ${Math.min(Math.floor(f.limit), 1000)}` : '';
       return all(db, `SELECT * FROM transactions WHERE ${where.join(' AND ')} ORDER BY date DESC, created_at DESC, rowid DESC${limit}`, ...params).map(toTx);
     },

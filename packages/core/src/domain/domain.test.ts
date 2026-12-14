@@ -201,3 +201,48 @@ describe('keypad calculator', () => {
     for (const bad of ['', '12+', '+5', '5÷0', '5-5', '5-9', '1..2', 'abc']) expect(evalAmount(bad)).toBeNull();
   });
 });
+
+import { guessMapping, parseMoney, parseCsv, parseDate, rowsToDrafts, stableHash } from './csvImport.js';
+describe('csv import', () => {
+  it('parses quoted CSV with different separators', () => {
+    expect(parseCsv('a;b;c\n1;"x;y";3\n')).toEqual([['a', 'b', 'c'], ['1', 'x;y', '3']]);
+    expect(parseCsv('﻿Tanggal,Ket\r\n05/12/2026,"Beli ""kopi"""\r\n')).toEqual([['Tanggal', 'Ket'], ['05/12/2026', 'Beli "kopi"']]);
+    expect(parseCsv('a\tb\n1\t2')).toEqual([['a', 'b'], ['1', '2']]);
+  });
+  it('reads Indonesian and ISO dates, rejects impossible ones', () => {
+    expect(parseDate('2026-12-05')).toBe('2026-12-05');
+    expect(parseDate('05/12/2026')).toBe('2026-12-05');
+    expect(parseDate('5-12-26')).toBe('2026-12-05');
+    expect(parseDate('5 Des 2026')).toBe('2026-12-05');
+    expect(parseDate('2026-12-05 13:45:00')).toBe('2026-12-05');
+    expect(parseDate('31/02/2026')).toBeNull();
+    expect(parseDate('hari ini')).toBeNull();
+  });
+  it('reads amounts in common bank formats', () => {
+    expect(parseMoney('1.250.000,00')).toBe(1_250_000);
+    expect(parseMoney('1,250,000.00')).toBe(1_250_000);
+    expect(parseMoney('Rp 50.000')).toBe(50_000);
+    expect(parseMoney('-50000')).toBe(-50_000);
+    expect(parseMoney('(75.000)')).toBe(-75_000);
+    expect(parseMoney('50.000 DB')).toBe(-50_000);
+    expect(parseMoney('50.000 CR')).toBe(50_000);
+    expect(parseMoney('abc')).toBeNull();
+    expect(parseMoney('')).toBeNull();
+  });
+  it('maps signed and split layouts to drafts and counts skipped rows', () => {
+    const signed = parseCsv('Tanggal,Keterangan,Jumlah\n05/12/2026,Kopi,-25000\n06/12/2026,Gaji,5000000\nrusak,x,1\n07/12/2026,Nol,0');
+    const m = guessMapping(signed[0]!);
+    expect(m).toMatchObject({ amountMode: 'signed', amount: 2, description: 1, date: 0 });
+    expect(rowsToDrafts(signed.slice(1), m)).toEqual({ skipped: 2, drafts: [
+      { date: '2026-12-05', type: 'expense', amount: 25_000, note: 'Kopi' }, { date: '2026-12-06', type: 'income', amount: 5_000_000, note: 'Gaji' } ] });
+    const split = parseCsv('Tgl;Uraian;Debit;Kredit\n05/12/2026;Listrik;450.000,00;0,00\n06/12/2026;Transfer;0,00;1.000.000,00');
+    const sm = guessMapping(split[0]!);
+    expect(sm.amountMode).toBe('split');
+    expect(rowsToDrafts(split.slice(1), sm).drafts.map((d) => [d.type, d.amount])).toEqual([['expense', 450_000], ['income', 1_000_000]]);
+    expect(rowsToDrafts(signed.slice(1, 2), { ...m, positiveIsExpense: true }).drafts[0]!.type).toBe('income');
+  });
+  it('hashes the same input the same way', () => {
+    expect(stableHash('a|b')).toBe(stableHash('a|b'));
+    expect(stableHash('a|b')).not.toBe(stableHash('a|c'));
+  });
+});

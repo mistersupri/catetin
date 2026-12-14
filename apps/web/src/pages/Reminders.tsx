@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BellRing, CalendarClock, Check, HandCoins, Landmark, Receipt, Trash2 } from 'lucide-react';
+import { BellRing, CalendarClock, Check, ChevronRight, HandCoins, Landmark, Receipt, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { ReminderItem, ReminderKind, ReminderRepeat, ReminderStatus } from '@catetin/core';
@@ -64,6 +64,11 @@ export function RemindersPage() {
       ) : (
         <p className="rounded-xl bg-muted px-3.5 py-2.5 text-sm text-muted-foreground">Pengingat tampil di sini dan di Beranda. Notifikasi ke HP tersedia di aplikasi Android Catetin.</p>
       )}
+      <Link to="/pengingat-harian" className="flex items-center gap-3 rounded-2xl border border-border px-4 py-3 hover:bg-accent/40">
+        <IconTile icon={CalendarClock} />
+        <span className="min-w-0 flex-1"><span className="block font-bold">Pengingat harian</span><span className="block text-sm text-muted-foreground">Diingatkan untuk mencatat tiap hari</span></span>
+        <ChevronRight size={18} className="text-muted-foreground" aria-hidden />
+      </Link>
       {!q.data ? <Spinner /> : items.length === 0 ? (
         <Card><EmptyState icon={BellRing} title="Belum ada pengingat" text="Tambahkan tagihan atau cicilan. Hutang dan piutang yang punya jatuh tempo muncul di sini otomatis." action={<Button onClick={() => setOpen(true)}>Tambah pengingat</Button>} /></Card>
       ) : (

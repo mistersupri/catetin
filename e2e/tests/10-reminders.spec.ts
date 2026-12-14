@@ -103,3 +103,18 @@ test('kalkulator nominal: hitung di keypad lalu pakai hasilnya', async ({ page }
   await pad.getByRole('button', { name: 'OK' }).click();
   await expect(dlg.getByLabel('Target nominal')).toHaveValue('5.600');
 });
+
+test('pengingat harian: atur jam, di Android menjadwalkan notifikasi berulang', async ({ page }) => {
+  await asAndroid(page, { listenerEnabled: true });
+  await register(page, 'Sari');
+  await page.goto('/pengingat');
+  await page.getByRole('link', { name: /Pengingat harian/ }).click();
+  await page.getByLabel('Jam').fill('21:30');
+  await page.getByRole('switch', { name: 'Ingatkan aku tiap hari' }).click();
+  await expect(page.getByRole('switch', { name: 'Ingatkan aku tiap hari' })).toHaveAttribute('aria-checked', 'true');
+  const sched = await page.evaluate(() => (window as unknown as { __native: { scheduled: Array<{ title: string; schedule?: { on?: { hour: number; minute: number } } }> } }).__native.scheduled);
+  expect(sched.at(-1)?.schedule?.on).toEqual({ hour: 21, minute: 30 });
+  await shot(page, '36-pengingat-harian');
+  await page.getByRole('switch', { name: 'Ingatkan aku tiap hari' }).click();
+  await expect(page.getByRole('switch', { name: 'Ingatkan aku tiap hari' })).toHaveAttribute('aria-checked', 'false');
+});

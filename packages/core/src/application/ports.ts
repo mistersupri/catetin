@@ -36,12 +36,15 @@ export interface TransactionFilter {
   type?: TransactionType;
   walletId?: string;
   categoryId?: string;
+  /** Income/expense records that have no category yet (for example imported rows). */
+  uncategorized?: boolean;
   limit?: number;
 }
 export interface TransactionRepository {
   create(t: Transaction): Promise<void>;
   findById(id: string): Promise<Transaction | null>;
   delete(id: string): Promise<void>;
+  setCategory(id: string, categoryId: string): Promise<void>;
   list(spaceId: string, f?: TransactionFilter): Promise<Transaction[]>;
   /** Net change per wallet from all transactions (income - expense, transfers in/out). */
   balanceDeltas(spaceId: string): Promise<Record<string, number>>;

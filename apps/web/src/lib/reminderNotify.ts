@@ -65,3 +65,25 @@ export async function syncNotifications(items: ReminderItem[]): Promise<void> {
     /* notifications are best effort; the list in the app is the source of truth */
   }
 }
+
+/* ---------- Daily "don't forget to record" reminder ---------- */
+const DAILY_KEY = 'catetin.dailyReminder';
+const DAILY_ID = 7_100_001;
+export interface DailySetting { on: boolean; time: string }
+export const readDaily = (): DailySetting => {
+  try { const v = JSON.parse(localStorage.getItem(DAILY_KEY) ?? 'null') as DailySetting | null; if (v && typeof v.time === 'string') return v; } catch { /* default */ }
+  return { on: false, time: '20:00' };
+};
+
+/** Saves the setting and (re)schedules one repeating notification. Returns false when permission is refused. */
+export async function applyDaily(s: DailySetting): Promise<boolean> {
+  localStorage.setItem(DAILY_KEY, JSON.stringify(s));
+  if (!isNative) return true;
+  await LocalNotifications.cancel({ notifications: [{ id: DAILY_ID }] }).catch(() => {});
+  if (!s.on) return true;
+  const perm = await LocalNotifications.requestPermissions();
+  if (perm.display !== 'granted') { localStorage.setItem(DAILY_KEY, JSON.stringify({ ...s, on: false })); return false; }
+  const [hour, minute] = s.time.split(':').map(Number) as [number, number];
+  await LocalNotifications.schedule({ notifications: [{ id: DAILY_ID, title: 'Catetin', body: 'Jangan lupa catat pengeluaran hari ini ya', schedule: { on: { hour, minute }, allowWhileIdle: false } }] });
+  return true;
+}

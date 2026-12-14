@@ -190,6 +190,38 @@ describe('budget wizard options', () => {
   });
 });
 
+describe('import and categorising', () => {
+  it('imports rows idempotently, lists them as uncategorised and categorises them', async () => {
+    const { token, personal } = await signup('Ani');
+    const base = `/api/v1/spaces/${personal}`;
+    const wallet = (await call('GET', `${base}/wallets`, token)).body.wallets[0].id;
+    const cats = (await call('GET', `${base}/categories`, token)).body.categories as any[];
+    const rows = [
+      { date: '2026-12-01', type: 'expense', amount: 25_000, note: 'Kopi' },
+      { date: '2026-12-01', type: 'expense', amount: 25_000, note: 'Kopi' }, // a genuine second coffee
+      { date: '2026-12-02', type: 'income', amount: 1_000_000, note: 'Transfer masuk' },
+    ];
+    expect((await call('POST', `${base}/transactions/import`, token, { walletId: wallet, rows })).body).toEqual({ added: 3, duplicates: 0 });
+    expect((await call('POST', `${base}/transactions/import`, token, { walletId: wallet, rows })).body).toEqual({ added: 0, duplicates: 3 });
+
+    const un = (await call('GET', `${base}/transactions/uncategorized`, token)).body;
+    expect(un.count).toBe(3);
+    expect(un.total).toBe(1_050_000);
+    const expense = cats.find((c) => c.type === 'expense'), income = cats.find((c) => c.type === 'income');
+    const coffee = un.items.find((t: any) => t.type === 'expense');
+    expect((await call('PUT', `${base}/transactions/${coffee.id}/category`, token, { categoryId: income.id })).status).toBe(400); // wrong kind
+    expect((await call('PUT', `${base}/transactions/${coffee.id}/category`, token, { categoryId: expense.id })).status).toBe(200);
+    expect((await call('GET', `${base}/transactions/uncategorized`, token)).body.count).toBe(2);
+    // balances include imported rows
+    expect((await call('GET', `${base}/wallets`, token)).body.wallets[0].balance).toBe(1_000_000 - 50_000);
+
+    expect((await call('POST', `${base}/transactions/import`, token, { walletId: wallet, rows: [] })).status).toBe(400);
+    expect((await call('POST', `${base}/transactions/import`, token, { walletId: wallet, rows: [{ date: '2026-12-01', type: 'expense', amount: 0, note: '' }] })).status).toBe(400);
+    const other = await signup('Budi');
+    expect((await call('POST', `${base}/transactions/import`, other.token, { walletId: wallet, rows })).status).toBe(403);
+  });
+});
+
 describe('reminders', () => {
   it('lists reminders and dated debts together, repeats monthly bills, and is private to members', async () => {
     const { token, personal } = await signup('Ani');

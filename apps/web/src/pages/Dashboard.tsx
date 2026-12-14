@@ -21,6 +21,7 @@ export function DashboardPage() {
   const month = currentMonth();
   const q = useQuery({ queryKey: ['dashboard', space.id, month], queryFn: () => api.dashboard(space.id, month, todayStr()) });
   const inbox = useQuery({ queryKey: ['capture-counts', space.id], queryFn: () => api.captureCounts(space.id) });
+  const unc = useQuery({ queryKey: ['uncategorized', space.id], queryFn: () => api.uncategorized(space.id) });
   const reminders = useQuery({ queryKey: ['reminders', space.id], queryFn: () => api.reminders(space.id) });
   const add = useAddTransaction();
   const privacy = usePrivacy();
@@ -64,6 +65,14 @@ export function DashboardPage() {
           <Inbox size={20} className="shrink-0" aria-hidden />
           <span className="min-w-0 flex-1 text-sm font-semibold">{inbox.data.pending} pembayaran terbaca otomatis, menunggu kamu catat</span>
           <ChevronRight size={18} className="shrink-0" aria-hidden />
+        </Link>
+      )}
+
+      {!!unc.data?.count && (
+        <Link to="/beri-kategori" data-testid="uncategorized-card" className="flex items-center gap-3 rounded-2xl border border-warning/30 px-4 py-3 outline-none focus-visible:ring-3 focus-visible:ring-ring/40">
+          <span className="grid size-7 shrink-0 place-items-center rounded-full border-2 border-warning text-xs font-extrabold text-warning" aria-hidden>{unc.data.count}</span>
+          <span className="min-w-0 flex-1 text-sm">belum berkategori · <b className="num">{formatRupiah(unc.data.total)}</b></span>
+          <span className="shrink-0 text-sm font-bold text-primary">Atur</span>
         </Link>
       )}
 

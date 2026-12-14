@@ -29,7 +29,7 @@ async function audit(page: Page, label: string) {
   expect(problems, `${label}: ${problems.join('\n')}`).toEqual([]);
 }
 
-const PAGES = ['/', '/transaksi', '/laporan', '/anggaran', '/investasi', '/pasar', '/dompet', '/tujuan', '/hutang', '/space', '/akun', '/kotak-masuk', '/pengingat'];
+const PAGES = ['/', '/transaksi', '/laporan', '/anggaran', '/investasi', '/pasar', '/dompet', '/tujuan', '/hutang', '/space', '/akun', '/kotak-masuk', '/pengingat', '/pengingat-harian', '/impor', '/beri-kategori'];
 
 for (const vp of [
   { name: 'mobile-360', width: 360, height: 740 },

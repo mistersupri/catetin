@@ -4,7 +4,7 @@ import { IconTile, Money } from '../../components/kit';
 import { iconByName } from '../../lib/icons';
 
 export function TransactionRow({ tx, onDelete }: { tx: TransactionView; onDelete?: () => void }) {
-  const title = tx.type === 'transfer' ? `${tx.walletName} ke ${tx.toWalletName}` : tx.categoryName;
+  const title = tx.type === 'transfer' ? `${tx.walletName} ke ${tx.toWalletName}` : tx.categoryName ?? 'Belum berkategori';
   return (
     <li className="flex items-center gap-3 py-3" data-testid="tx-row">
       <IconTile icon={tx.type === 'transfer' ? ArrowRightLeft : iconByName(tx.categoryIcon)} />
