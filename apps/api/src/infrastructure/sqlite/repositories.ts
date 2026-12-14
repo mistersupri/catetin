@@ -1,6 +1,6 @@
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import type {
-  Capture, CaptureRepository, Reminder, ReminderRepository, GmailConnection, GmailConnectionRepository, Budget, BudgetRepository, Category, Debt, DebtRepository, CategoryRepository, Deps, Goal, GoalRepository, Holding,
+  Capture, CaptureRepository, TelegramLink, TelegramLinkRepository, Reminder, ReminderRepository, GmailConnection, GmailConnectionRepository, Budget, BudgetRepository, Category, Debt, DebtRepository, CategoryRepository, Deps, Goal, GoalRepository, Holding,
   HoldingRepository, HoldingTrade, Member, MemberView, Space, SpaceRepository, Transaction,
   TransactionFilter, TransactionRepository, User, UserRepository, Wallet, WalletRepository,
 } from '@catetin/core';
@@ -75,7 +75,7 @@ const toGmail = (r: Row): GmailConnection => ({
 
 export function sqliteRepositories(db: DatabaseSync): Pick<
   Deps,
-  'users' | 'spaces' | 'wallets' | 'categories' | 'transactions' | 'budgets' | 'goals' | 'holdings' | 'debts' | 'reminders' | 'captures' | 'gmailConnections'
+  'users' | 'spaces' | 'wallets' | 'categories' | 'transactions' | 'budgets' | 'goals' | 'holdings' | 'debts' | 'reminders' | 'telegramLinks' | 'captures' | 'gmailConnections'
 > {
   const users: UserRepository = {
     async create(u) {
@@ -346,6 +346,35 @@ export function sqliteRepositories(db: DatabaseSync): Pick<
     },
   };
 
+  const toLink = (r: Row): TelegramLink => ({ chatId: r.chat_id as string, userId: r.user_id as string, spaceId: r.space_id as string, linkedAt: r.linked_at as string });
+  const telegramLinks: TelegramLinkRepository = {
+    async saveCode(code, userId, spaceId, expiresAt) {
+      run(db, 'DELETE FROM telegram_codes WHERE user_id = ? OR expires_at < ?', userId, new Date().toISOString());
+      run(db, 'INSERT INTO telegram_codes (code,user_id,space_id,expires_at) VALUES (?,?,?,?)', code, userId, spaceId, expiresAt);
+    },
+    async takeCode(code, now) {
+      const r = one(db, 'SELECT * FROM telegram_codes WHERE code = ?', code);
+      if (!r) return null;
+      run(db, 'DELETE FROM telegram_codes WHERE code = ?', code);
+      return (r.expires_at as string) > now ? { userId: r.user_id as string, spaceId: r.space_id as string } : null;
+    },
+    async link(l) {
+      run(db, 'DELETE FROM telegram_links WHERE user_id = ? OR chat_id = ?', l.userId, l.chatId);
+      run(db, 'INSERT INTO telegram_links (chat_id,user_id,space_id,linked_at) VALUES (?,?,?,?)', l.chatId, l.userId, l.spaceId, l.linkedAt);
+    },
+    async findByChat(chatId) {
+      const r = one(db, 'SELECT * FROM telegram_links WHERE chat_id = ?', chatId);
+      return r && toLink(r);
+    },
+    async findByUser(userId) {
+      const r = one(db, 'SELECT * FROM telegram_links WHERE user_id = ?', userId);
+      return r && toLink(r);
+    },
+    async unlink(userId) {
+      run(db, 'DELETE FROM telegram_links WHERE user_id = ?', userId);
+    },
+  };
+
   const captures: CaptureRepository = {
     async insertIfNew(c) {
       const r = db.prepare(
@@ -393,5 +422,5 @@ export function sqliteRepositories(db: DatabaseSync): Pick<
     },
   };
 
-  return { users, spaces, wallets, categories, transactions, budgets, goals, holdings, debts, reminders, captures, gmailConnections };
+  return { users, spaces, wallets, categories, transactions, budgets, goals, holdings, debts, reminders, telegramLinks, captures, gmailConnections };
 }

@@ -92,6 +92,16 @@ const MIGRATIONS: string[] = [
   ALTER TABLE budgets ADD COLUMN start_month TEXT;
   ALTER TABLE budgets ADD COLUMN end_month TEXT;
   `,
+  `
+  CREATE TABLE telegram_links (
+    chat_id TEXT PRIMARY KEY, user_id TEXT NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+    space_id TEXT NOT NULL REFERENCES spaces(id) ON DELETE CASCADE, linked_at TEXT NOT NULL
+  );
+  CREATE TABLE telegram_codes (
+    code TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    space_id TEXT NOT NULL REFERENCES spaces(id) ON DELETE CASCADE, expires_at TEXT NOT NULL
+  );
+  `,
 ];
 
 /** Opens the database and applies pending migrations (tracked in `PRAGMA user_version`). */

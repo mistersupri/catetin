@@ -1,3 +1,4 @@
+import { SimulatedTelegramClient } from './infrastructure/telegram/client.js';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { buildContainer, type Container } from './composition.js';
@@ -6,7 +7,7 @@ import type { Config } from './config.js';
 
 const config: Config = {
   port: 0, host: '127.0.0.1', databaseFile: ':memory:', jwtSecret: 'test', corsOrigin: true,
-  marketProvider: 'simulated', marketFallback: 'none', antamSellUrl: '', antamBuybackUrl: '', authRateLimit: 1000,
+  marketProvider: 'simulated', marketFallback: 'none', antamSellUrl: '', antamBuybackUrl: '', telegramBotToken: null, telegramBotUsername: '', telegramWebhookSecret: 'hook-secret', telegramProvider: 'off', authRateLimit: 1000,
   geminiApiKey: null, geminiModel: 'x', receiptProvider: 'none',
   googleClientId: null, googleClientSecret: null, publicApiUrl: 'http://localhost', webUrl: '', gmailProvider: 'none', gmailSyncMinutes: 0, encryptionKey: 'test', trustProxy: false,
 };
@@ -219,6 +220,65 @@ describe('import and categorising', () => {
     expect((await call('POST', `${base}/transactions/import`, token, { walletId: wallet, rows: [{ date: '2026-12-01', type: 'expense', amount: 0, note: '' }] })).status).toBe(400);
     const other = await signup('Budi');
     expect((await call('POST', `${base}/transactions/import`, other.token, { walletId: wallet, rows })).status).toBe(403);
+  });
+});
+
+describe('telegram bot', () => {
+  it('links a chat with a one-time code and turns messages into inbox captures', async () => {
+    const bot = new SimulatedTelegramClient('catetin_test_bot');
+    const c = buildContainer({ ...config, telegramProvider: 'simulated' }, { telegram: bot });
+    const s = buildServer(c, config);
+    const hit = async (method: string, url: string, token?: string, payload?: unknown, headers: Record<string, string> = {}) => {
+      const res = await s.inject({ method: method as 'GET', url, payload: payload as object, headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...headers } });
+      return { status: res.statusCode, body: res.body ? JSON.parse(res.body) : null };
+    };
+    const reg = (await hit('POST', '/api/v1/auth/register', undefined, { name: 'Ani', email: 'ani@example.com', password: 'password123' })).body;
+    const space = (await hit('GET', '/api/v1/spaces', reg.token)).body.spaces[0].id as string;
+    const base = `/api/v1/spaces/${space}`;
+    const hook = '/api/v1/telegram/webhook/hook-secret';
+    const say = (update_id: number, text: string, chat = 555) => hit('POST', hook, undefined, { update_id, message: { message_id: update_id, date: Math.floor(Date.now() / 1000), chat: { id: chat, type: 'private' }, text } });
+
+    expect((await hit('GET', `${base}/telegram`, reg.token)).body).toMatchObject({ available: true, botUsername: 'catetin_test_bot', linked: false });
+    expect((await hit('POST', '/api/v1/telegram/webhook/wrong', undefined, { update_id: 1 })).status).toBe(404);
+    expect((await hit('POST', hook, undefined, { update_id: 1 }, { 'x-telegram-bot-api-secret-token': 'wrong' })).status).toBe(404);
+
+    // not linked yet: the bot explains and records nothing
+    await say(1, 'kopi 18rb');
+    expect(bot.sent.at(-1)!.text).toContain('belum terhubung');
+    expect((await hit('GET', `${base}/captures?status=pending`, reg.token)).body.items ?? (await hit('GET', `${base}/captures?status=pending`, reg.token)).body.captures).toHaveLength(0);
+
+    // wrong code, then the right code (works once)
+    await say(2, '/start SALAHSAL');
+    expect(bot.sent.at(-1)!.text).toContain('tidak ditemukan');
+    const { code } = (await hit('POST', `${base}/telegram/code`, reg.token)).body;
+    await say(3, `/start ${code}`);
+    expect(bot.sent.at(-1)!.text).toContain('Terhubung');
+    await say(4, `/start ${code}`, 999);
+    expect(bot.sent.at(-1)!.text).toContain('tidak ditemukan');
+    expect((await hit('GET', `${base}/telegram`, reg.token)).body.linked).toBe(true);
+
+    // a message becomes a pending capture, once even if Telegram retries it
+    await say(5, 'kopi 18rb');
+    await say(5, 'kopi 18rb');
+    expect(bot.sent.filter((m) => m.text.startsWith('Tercatat')).length).toBe(1);
+    expect(bot.sent.at(-1)!.text).toContain('sudah pernah diproses');
+    const list = await hit('GET', `${base}/captures?status=pending`, reg.token);
+    const items = (list.body.items ?? list.body.captures) as any[];
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ source: 'telegram', type: 'expense', amount: 18_000 });
+    await say(6, 'halo apa kabar');
+    expect(bot.sent.at(-1)!.text).toContain('tidak terbaca');
+
+    expect((await hit('DELETE', `${base}/telegram`, reg.token)).status).toBe(204);
+    await say(7, 'bensin 50rb');
+    expect(bot.sent.at(-1)!.text).toContain('belum terhubung');
+    await s.close(); c.close();
+  });
+
+  it('is unavailable when the bot is not configured', async () => {
+    const { token, personal } = await signup('Ani');
+    expect((await call('GET', `/api/v1/spaces/${personal}/telegram`, token)).body).toMatchObject({ available: false, linked: false });
+    expect((await call('POST', `/api/v1/spaces/${personal}/telegram/code`, token)).status).toBe(409);
   });
 });
 

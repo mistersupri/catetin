@@ -43,6 +43,9 @@ services:
       PUBLIC_API_URL: https://${CATETIN_DOMAIN}
       WEB_URL: https://${CATETIN_DOMAIN}
       GMAIL_SYNC_MINUTES: ${GMAIL_SYNC_MINUTES:-15}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-}
+      TELEGRAM_WEBHOOK_SECRET: ${TELEGRAM_WEBHOOK_SECRET:-}
     volumes: [catetin-data:/data]
     stop_grace_period: 20s
 

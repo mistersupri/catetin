@@ -12,6 +12,7 @@ import { InboxPage } from './pages/Inbox';
 import { RemindersPage } from './pages/Reminders';
 import { DailyReminderPage } from './pages/DailyReminder';
 import { ImportPage } from './pages/Import';
+import { IntegrationsPage } from './pages/Integrations';
 import { CategorizePage } from './pages/Categorize';
 import { HoldingDetailPage, InvestmentsPage, MarketPage } from './pages/Investments';
 import { ReportsPage } from './pages/Reports';
@@ -42,6 +43,7 @@ export function App() {
         <Route path="pengingat" element={<RemindersPage />} />
         <Route path="pengingat-harian" element={<DailyReminderPage />} />
         <Route path="impor" element={<ImportPage />} />
+        <Route path="integrasi" element={<IntegrationsPage />} />
         <Route path="beri-kategori" element={<CategorizePage />} />
         <Route path="dompet" element={<WalletsPage />} />
         <Route path="tujuan" element={<GoalsPage />} />

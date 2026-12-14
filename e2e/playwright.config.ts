@@ -39,6 +39,8 @@ export default defineConfig({
         MARKET_PROVIDER: 'simulated',
         RECEIPT_PROVIDER: 'simulated',
         GMAIL_PROVIDER: 'simulated',
+        TELEGRAM_PROVIDER: 'simulated',
+        TELEGRAM_WEBHOOK_SECRET: 'e2e-hook',
         PUBLIC_API_URL: `http://localhost:${WEB_PORT}`, // the dev server proxies /api, so Google's redirect lands in the browser
         WEB_URL: `http://localhost:${WEB_PORT}`,
         AUTH_RATE_LIMIT: '10000',

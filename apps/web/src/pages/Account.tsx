@@ -1,4 +1,4 @@
-import { BellRing, ChevronRight, FileSpreadsheet, Tags, HandCoins, Inbox, LineChart, LogOut, ReceiptText, Target, TrendingUp, Users, Wallet } from 'lucide-react';
+import { BellRing, ChevronRight, Plug, FileSpreadsheet, Tags, HandCoins, Inbox, LineChart, LogOut, ReceiptText, Target, TrendingUp, Users, Wallet } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { Button, Card, IconTile, PageHeader } from '../components/kit';
@@ -8,6 +8,7 @@ import { api } from '../lib/api';
 import { useSession } from '../lib/session';
 
 const links = [
+  { to: '/integrasi', icon: Plug, label: 'Integrasi', hint: 'Notifikasi, Gmail, Telegram' },
   { to: '/kotak-masuk', icon: Inbox, label: 'Kotak masuk', hint: 'Email dan notifikasi pembayaran', badge: true },
   { to: '/pengingat', icon: BellRing, label: 'Pengingat', hint: 'Tagihan, hutang, piutang', reminders: true },
   { to: '/beri-kategori', icon: Tags, label: 'Beri kategori', hint: 'Transaksi yang belum berkategori', uncategorized: true },

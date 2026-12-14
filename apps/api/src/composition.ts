@@ -6,6 +6,7 @@ import { aesSecretBox, hmacTokens, scryptHasher, uuidGenerator } from './infrast
 import { GeminiEmailExtractor, GoogleGmailClient, SimulatedGmailClient } from './infrastructure/gmail/clients.js';
 import { GeminiReceiptScanner, SimulatedReceiptScanner } from './infrastructure/receipts/scanners.js';
 import { AntamBuybackFirst, CachedGoldSource, LogamMuliaGoldSource, SimulatedGoldSource } from './infrastructure/market/gold.js';
+import { HttpTelegramClient, SimulatedTelegramClient } from './infrastructure/telegram/client.js';
 import { CachedMarketProvider, SimulatedMarketProvider, YahooMarketProvider } from './infrastructure/market/providers.js';
 
 export interface Container {
@@ -31,6 +32,8 @@ export function buildContainer(config: Config, overrides: Partial<Deps> = {}): C
     clock: { now: () => new Date() },
     market,
     gold,
+    telegram: config.telegramProvider === 'simulated' ? new SimulatedTelegramClient()
+      : config.telegramProvider === 'telegram' ? new HttpTelegramClient(config.telegramBotToken!, config.telegramBotUsername) : undefined,
     receipts: config.receiptProvider === 'simulated' ? new SimulatedReceiptScanner()
       : config.receiptProvider === 'gemini' && config.geminiApiKey ? new GeminiReceiptScanner(config.geminiApiKey, config.geminiModel)
       : undefined,

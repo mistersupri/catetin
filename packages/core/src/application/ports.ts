@@ -1,5 +1,5 @@
 import type {
-  AntamPrice, AssetKind, GlobalGold, Reminder, Budget, Capture, CaptureStatus, Category, Debt, GmailConnection, Goal, Holding, HoldingTrade, Member, MemberView, Quote, Space,
+  AntamPrice, AssetKind, GlobalGold, Reminder, TelegramLink, Budget, Capture, CaptureStatus, Category, Debt, GmailConnection, Goal, Holding, HoldingTrade, Member, MemberView, Quote, Space,
   Transaction, TransactionType, User, Wallet,
 } from '../domain/entities.js';
 
@@ -137,6 +137,22 @@ export interface GoldPriceSource {
   global(): Promise<GlobalGold | null>;
 }
 
+export interface TelegramLinkRepository {
+  saveCode(code: string, userId: string, spaceId: string, expiresAt: string): Promise<void>;
+  /** Returns and deletes a code that has not expired. */
+  takeCode(code: string, now: string): Promise<{ userId: string; spaceId: string } | null>;
+  /** One chat per user: linking again replaces the old chat. */
+  link(l: TelegramLink): Promise<void>;
+  findByChat(chatId: string): Promise<TelegramLink | null>;
+  findByUser(userId: string): Promise<TelegramLink | null>;
+  unlink(userId: string): Promise<void>;
+}
+export interface TelegramClient {
+  /** Public @username of the bot, shown to the user so they can open the chat. */
+  readonly botUsername: string;
+  sendMessage(chatId: string, text: string): Promise<void>;
+}
+
 export interface EmailMessage {
   id: string;
   from: string;
@@ -193,6 +209,7 @@ export interface Deps {
   holdings: HoldingRepository;
   debts: DebtRepository;
   reminders: ReminderRepository;
+  telegramLinks: TelegramLinkRepository;
   captures: CaptureRepository;
   gmailConnections: GmailConnectionRepository;
   hasher: PasswordHasher;
@@ -201,6 +218,7 @@ export interface Deps {
   clock: Clock;
   market: MarketDataProvider;
   gold?: GoldPriceSource;
+  telegram?: TelegramClient;
   /** Optional: receipt OCR is only available when a scanner is configured. */
   receipts?: ReceiptScanner;
   /** Optional: Gmail integration is only available when a client and secret box are configured. */

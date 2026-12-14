@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Browser } from '@capacitor/browser';
 import { App as CapApp } from '@capacitor/app';
-import { Bell, BellRing, ChevronDown, Inbox, Mail, RefreshCw, Unplug } from 'lucide-react';
+import { Bell, BellRing, ChevronDown, Inbox, Mail, Send, RefreshCw, Unplug } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type { CaptureView } from '@catetin/core';
@@ -13,7 +13,7 @@ import { NotificationCapture } from '../lib/notificationCapture';
 import { isNative } from '../lib/platform';
 import { useSession } from '../lib/session';
 
-const SOURCE = { notification: { label: 'Notifikasi', icon: Bell }, gmail: { label: 'Email', icon: Mail } } as const;
+const SOURCE = { notification: { label: 'Notifikasi', icon: Bell }, gmail: { label: 'Email', icon: Mail }, telegram: { label: 'Telegram', icon: Send } } as const;
 const timeLabel = (iso: string) => new Date(iso).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
 const localDate = (iso: string) => {
   const d = new Date(iso);

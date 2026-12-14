@@ -197,7 +197,7 @@ export interface Debt {
   createdAt: string;
 }
 
-export type CaptureSource = 'notification' | 'gmail';
+export type CaptureSource = 'notification' | 'gmail' | 'telegram';
 /** `duplicate`: the same payment was already captured from another source (see `duplicateOf`). */
 export type CaptureStatus = 'pending' | 'accepted' | 'dismissed' | 'duplicate';
 
@@ -268,3 +268,6 @@ export interface ReminderItem {
   repeat: ReminderRepeat;
   remindDaysBefore: number;
 }
+
+/** A Telegram chat linked to a Catetin user and space, so messages to the bot land in that user's inbox. */
+export interface TelegramLink { chatId: string; userId: string; spaceId: string; linkedAt: string }

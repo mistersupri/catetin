@@ -1,7 +1,7 @@
 import cors from '@fastify/cors';
 import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
 import { z, ZodError } from 'zod';
-import { DomainError, type ErrorCode } from '@catetin/core';
+import { DomainError, type ErrorCode, type TelegramUpdate } from '@catetin/core';
 import type { Config } from '../config.js';
 import type { Container } from '../composition.js';
 
@@ -22,7 +22,7 @@ declare module 'fastify' {
   }
 }
 
-export function buildServer(c: Container, config: Pick<Config, 'corsOrigin' | 'authRateLimit' | 'webUrl'> & { trustProxy?: boolean }): FastifyInstance {
+export function buildServer(c: Container, config: Pick<Config, 'corsOrigin' | 'authRateLimit' | 'webUrl'> & Partial<Pick<Config, 'telegramWebhookSecret'>> & { trustProxy?: boolean }): FastifyInstance {
   const server = Fastify({ logger: false, bodyLimit: 100_000, trustProxy: config.trustProxy ?? false });
   void server.register(cors, { origin: config.corsOrigin });
 
@@ -82,6 +82,16 @@ export function buildServer(c: Container, config: Pick<Config, 'corsOrigin' | 'a
   server.get('/api/v1/market/quote', async (req) => {
     const q = z.object({ kind: z.enum(['gold', 'stock']), symbol: z.string().default('GOLD') }).parse(req.query);
     return { quote: await app.market.quote(q.kind, q.symbol) };
+  });
+
+  /** Telegram posts bot updates here. The secret in the path and Telegram's secret-token header must both match. */
+  server.post('/api/v1/telegram/webhook/:secret', async (req, reply) => {
+    const secret = config.telegramWebhookSecret;
+    const given = (req.params as { secret: string }).secret;
+    const header = req.headers['x-telegram-bot-api-secret-token'];
+    if (!secret || given !== secret || (header !== undefined && header !== secret)) return reply.code(404).send({ error: 'NOT_FOUND', message: 'Tidak ditemukan' });
+    await app.telegram.handleUpdate(req.body as TelegramUpdate);
+    return { ok: true };
   });
 
   /** Google sends the browser here after sign-in. No bearer token: the signed `state` identifies the user. */
@@ -300,6 +310,13 @@ export function buildServer(c: Container, config: Pick<Config, 'corsOrigin' | 'a
     r.delete('/api/v1/spaces/:sid/reminders/:id', async (req, reply) => {
       const p = sid.extend(id.shape).parse(req.params);
       await app.reminders.remove(req.userId, p.sid, p.id);
+      return reply.code(204).send();
+    });
+
+    r.get('/api/v1/spaces/:sid/telegram', async (req) => app.telegram.status(req.userId, sid.parse(req.params).sid));
+    r.post('/api/v1/spaces/:sid/telegram/code', async (req) => app.telegram.createLinkCode(req.userId, sid.parse(req.params).sid));
+    r.delete('/api/v1/spaces/:sid/telegram', async (req, reply) => {
+      await app.telegram.unlink(req.userId, sid.parse(req.params).sid);
       return reply.code(204).send();
     });
 
