@@ -1,43 +1,46 @@
 # Deployment Catetin
 
-Satu server dengan Docker sudah cukup, dan **tidak perlu membuka port apa pun**: akses dari internet lewat Cloudflare Tunnel.
+Satu server dengan Docker sudah cukup. Akses dari internet lewat **Cloudflare Tunnel yang sudah kamu punya** (container `cloudflared`-mu sendiri); paket ini hanya membuka satu port untuk tunnel itu.
 
 ```
-Internet ──HTTPS──> Cloudflare ══tunnel══> cloudflared ──> web (nginx: aplikasi + proxy /api) ──> api (Node + SQLite di volume)
-                                                                                                 └─ backup (snapshot harian)
+Internet ──HTTPS──> Cloudflare ══tunnel══> cloudflared (milikmu) ──http──> web:8080 (nginx: aplikasi + proxy /api) ──> api (Node + SQLite)
+                                                                                                                   └─ backup (snapshot harian)
 ```
 
-`cloudflared` menghubungi Cloudflare dari dalam server (koneksi keluar), jadi tidak ada port masuk yang terbuka dan sertifikat HTTPS diurus Cloudflare. Hanya `cloudflared` yang bisa menjangkau `web`, dan hanya `web` yang bisa menjangkau `api` (jaringan internal Docker).
+Hanya `web` yang membuka port (`WEB_PORT`, bawaan 8080). `api` tidak punya port terbuka; ia hanya terjangkau dari `web` lewat jaringan internal Docker.
 
 Image diambil dari GitHub Container Registry yang dipublikasikan CI saat rilis: `ghcr.io/mistersupri/catetin-api` dan `-web`.
 
 ## Yang kamu butuhkan
-- Server Linux dengan Docker dan Docker Compose v2 (RAM 512 MB cukup untuk pemakaian keluarga). Firewall boleh menutup semua port masuk.
-- Domain yang DNS-nya dikelola Cloudflare (akun gratis cukup).
+- Server Linux dengan Docker dan Docker Compose v2 (RAM 512 MB cukup untuk pemakaian keluarga).
+- Cloudflare Tunnel yang sudah berjalan, dan domain yang DNS-nya di Cloudflare.
 - Kalau image di GHCR bersifat privat: `docker login ghcr.io` dengan token yang punya izin `read:packages`.
-
-## Siapkan tunnel di Cloudflare (sekali)
-1. Buka **Zero Trust** (one.dash.cloudflare.com) > **Networks** > **Tunnels** > **Create a tunnel** > pilih **Cloudflared**, beri nama (mis. `catetin`).
-2. Pada langkah instalasi, **salin token** (string panjang setelah `--token`). Jangan jalankan perintah instalasinya; compose di sini yang menjalankan `cloudflared`.
-3. Tab **Public Hostname** > **Add**: isi domain/subdomain (mis. `catetin.contoh.id`), **Service type = HTTP**, **URL = `web:80`**. (`web` adalah nama layanan di jaringan Docker; ini bekerja karena `cloudflared` satu jaringan dengan `web`.)
-4. Di Cloudflare dashboard domain, aktifkan **SSL/TLS > Edge Certificates > Always Use HTTPS**. Opsional: aktifkan HSTS di sana juga.
 
 ## Pasang
 ```bash
-# di server
 mkdir catetin && cd catetin
 # salin isi folder deploy/ dari repo ini (docker-compose.yml, .env.example)
 cp .env.example .env
 ```
-Isi `.env`: `CATETIN_DOMAIN` (hostname yang tadi kamu buat), `CLOUDFLARE_TUNNEL_TOKEN`, dan `JWT_SECRET` (`openssl rand -hex 32`). Isi juga `ENCRYPTION_KEY` (nilai acak lain) kalau memakai Gmail, lalu simpan kedua rahasia itu di tempat aman: `JWT_SECRET` yang berubah membuat semua orang keluar, `ENCRYPTION_KEY` yang berubah membuat semua sambungan Gmail harus diulang.
+Isi `.env`: `CATETIN_DOMAIN`, `JWT_SECRET` (`openssl rand -hex 32`), dan `ENCRYPTION_KEY` (nilai acak lain) kalau memakai Gmail. Simpan kedua rahasia itu di tempat aman: `JWT_SECRET` yang berubah membuat semua orang keluar, `ENCRYPTION_KEY` yang berubah membuat semua sambungan Gmail harus diulang.
 
 ```bash
 docker compose up -d
-docker compose ps          # semua harus "healthy" / "running"
-docker compose logs cloudflared | tail   # cari "Registered tunnel connection"
-curl -fsS https://DOMAIN-KAMU/health
+docker compose ps                      # web, api: healthy
+curl -fsS http://localhost:8080/health # dari server itu sendiri
 ```
-Buka `https://DOMAIN-KAMU`, daftar, selesai.
+
+## Arahkan tunnelmu ke Catetin
+Di Cloudflare Zero Trust > Networks > Tunnels > tunnelmu > **Public Hostname** > Add: isi domain (`CATETIN_DOMAIN`), **Service type = HTTP**, lalu **URL** sesuai cara tunnelmu berjalan:
+
+| Tunnelmu berjalan sebagai | URL service | Catatan |
+|---|---|---|
+| Container di server yang sama, jaringan bridge biasa | `http://172.17.0.1:8080` (gateway Docker) atau `http://host.docker.internal:8080` | Yang kedua butuh `extra_hosts: ["host.docker.internal:host-gateway"]` di container tunnel. `WEB_BIND=0.0.0.0` (bawaan). |
+| Container dengan `network_mode: host`, atau `cloudflared` langsung di host | `http://localhost:8080` | `WEB_BIND=127.0.0.1` sudah cukup dan lebih aman. |
+| Container yang bergabung ke jaringan Compose ini | `http://web:80` | Jalankan sekali `docker network connect catetin_default <nama-container-tunnel>`; port tidak perlu dibuka ke luar (`WEB_BIND=127.0.0.1`). Perlu diulang kalau container tunnel dibuat ulang; atau pasang jaringan itu di compose tunnelmu sebagai `external`. |
+| Di server lain | `http://IP-SERVER:8080` | Batasi dengan firewall agar hanya server tunnel yang boleh menjangkau port itu. |
+
+Lalu aktifkan **SSL/TLS > Edge Certificates > Always Use HTTPS** (opsional: HSTS) di dashboard domain. Buka `https://DOMAIN-KAMU`, daftar, selesai.
 
 ## Fitur opsional
 | Fitur | Yang diisi di `.env` |
@@ -83,14 +86,14 @@ VITE_API_URL=https://DOMAIN-KAMU pnpm --filter @catetin/web android:apk
 (di GitHub: set variabel repo `CATETIN_API_URL`, dipakai saat membangun APK rilis). APK rilis memakai kunci debug; untuk Play Store buat keystore rilis sendiri.
 
 ## Keamanan yang sudah diatur
-- Tidak ada port masuk yang terbuka di server; API berjalan sebagai user biasa (bukan root) dan hanya terjangkau dari `web`.
+- Satu-satunya port yang dibuka adalah `WEB_PORT` untuk tunnelmu. **Tutup port itu dari internet dengan firewall** (atau ikat ke `127.0.0.1`); port itu berbicara HTTP biasa tanpa enkripsi dan hanya tunnel yang perlu menjangkaunya. API berjalan sebagai user biasa (bukan root).
 - Server menolak start di produksi bila `JWT_SECRET` kosong, kurang dari 32 karakter, atau masih placeholder.
 - HTTPS dan HSTS dari Cloudflare/nginx; header keamanan, CSP, dan `no-store` untuk respons API.
-- Batas percobaan masuk/daftar per alamat IP asli: nginx mengambil IP dari `CF-Connecting-IP` (diisi Cloudflare, tidak bisa dipalsukan klien) dan **menimpa** `X-Forwarded-For`, jadi header palsu dari klien tidak sampai ke API. Ini aman karena `web` tidak dipublikasikan ke jaringan luar; **jangan menambahkan `ports:` ke `web` atau `api`**, karena `CF-Connecting-IP` baru tepercaya kalau hanya `cloudflared` yang bisa menjangkau nginx.
+- Batas percobaan masuk/daftar per alamat IP asli: nginx memakai `CF-Connecting-IP` (diisi Cloudflare) **hanya jika koneksi datang dari alamat privat** (container tunnel), dan menimpa `X-Forwarded-For`. Klien dari IP publik yang menembak port langsung tidak dipercaya, jadi tidak bisa memalsukan IP. Pengecualian: perangkat di jaringan privat yang sama (LAN/jaringan Docker) dianggap tepercaya.
 - Token Gmail disimpan terenkripsi (AES-256-GCM); isi email tidak disimpan.
-- Opsional: batasi siapa yang boleh membuka aplikasi dengan **Cloudflare Access** (Zero Trust > Access > Applications). Hati-hati: aplikasi Android dan callback Gmail (`/api/v1/gmail/callback`) harus tetap bisa dijangkau, jadi kalau Access dipasang, kecualikan path `/api/*` atau pakai service token.
+- Opsional: batasi akses dengan **Cloudflare Access**. Kalau dipasang, kecualikan path `/api/*` supaya aplikasi Android dan callback Gmail (`/api/v1/gmail/callback`) tetap bisa dijangkau.
 
-**Privasi**: karena Cloudflare memproksi lalu lintas, Cloudflare dapat melihat isi permintaan (termasuk data keuangan yang lewat) sebagai bagian dari cara kerja layanannya. Pertimbangkan itu sesuai kebutuhanmu.
+**Privasi**: karena Cloudflare memproksi lalu lintas, Cloudflare dapat melihat isi permintaan (termasuk data keuangan) sebagai bagian dari cara kerja layanannya. Pertimbangkan itu sesuai kebutuhanmu.
 
 ## Pemantauan sederhana
 - `docker compose ps` menunjukkan status healthcheck; `docker compose logs -f api` untuk log.
