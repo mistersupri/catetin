@@ -162,3 +162,17 @@ describe('reminders', () => {
     expect(todayWib(new Date('2026-12-14T10:00:00Z'))).toBe('2026-12-14');
   });
 });
+
+import { evalAmount } from './calc.js';
+describe('keypad calculator', () => {
+  it('evaluates with precedence and rounds to whole Rupiah', () => {
+    expect(evalAmount('12500+3000×2')).toBe(18500);
+    expect(evalAmount('100000-25000')).toBe(75000);
+    expect(evalAmount('90000÷3')).toBe(30000);
+    expect(evalAmount('10000÷3')).toBe(3333);
+    expect(evalAmount('2+3*4-1')).toBe(13);
+  });
+  it('rejects incomplete, zero-divide and non-positive expressions', () => {
+    for (const bad of ['', '12+', '+5', '5÷0', '5-5', '5-9', '1..2', 'abc']) expect(evalAmount(bad)).toBeNull();
+  });
+});

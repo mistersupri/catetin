@@ -1,7 +1,7 @@
 import {
   Baby, Banknote, Briefcase, Building2, Car, ChartPie, Clapperboard, Coins, GraduationCap, Gem, Gift, HeartPulse, House, Landmark,
   type LucideIcon, Moon, Package, Plane, Receipt, Shield, ShoppingBag, Smartphone, Store, Tag, Target, TrendingUp, Users,
-  Utensils, Wallet,
+  Umbrella, Shirt, Ellipsis, Utensils, Wallet,
 } from 'lucide-react';
 
 /** Lucide icon names stored by the API (categories, goals) -> components. Each is picked for what it depicts. */
@@ -28,6 +28,9 @@ const BY_NAME: Record<string, LucideIcon> = {
   shield: Shield,
   smartphone: Smartphone,
   baby: Baby,
+  umbrella: Umbrella,
+  shirt: Shirt,
+  ellipsis: Ellipsis,
 };
 
 export const iconByName = (name?: string | null): LucideIcon => (name && BY_NAME[name]) || Tag;

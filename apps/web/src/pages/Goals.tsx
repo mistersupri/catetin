@@ -2,10 +2,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Target, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import type { Goal } from '@catetin/core';
-import { Button, Card, EmptyState, ErrorNote, IconTile, Field, Input, MoneyInput, PageHeader, ProgressBar, Sheet, Spinner } from '../components/kit';
+import { Button, Card, EmptyState, ErrorNote, IconTile, Field, MoneyInput, PageHeader, ProgressBar, Sheet, Spinner } from '../components/kit';
+import { GoalWizard } from '../features/goals/GoalWizard';
 import { api } from '../lib/api';
 import { formatRupiah } from '../lib/format';
-import { GOAL_ICONS, iconByName } from '../lib/icons';
+import { iconByName } from '../lib/icons';
 import { useSession } from '../lib/session';
 
 
@@ -13,18 +14,10 @@ export function GoalsPage() {
   const { space } = useSession();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
-  const [name, setName] = useState('');
-  const [icon, setIcon] = useState('target');
-  const [target, setTarget] = useState(0);
-  const [targetDate, setTargetDate] = useState('');
   const [funding, setFunding] = useState<Goal | null>(null);
   const [amount, setAmount] = useState(0);
   const q = useQuery({ queryKey: ['goals', space.id], queryFn: () => api.goals(space.id) });
   const done = () => qc.invalidateQueries();
-  const create = useMutation({
-    mutationFn: () => api.createGoal(space.id, { name, icon, targetAmount: target, targetDate: targetDate || null }),
-    onSuccess: async () => { await done(); setOpen(false); setName(''); setTarget(0); setTargetDate(''); },
-  });
   const fund = useMutation({
     mutationFn: () => api.contribute(space.id, funding!.id, amount),
     onSuccess: async () => { await done(); setFunding(null); setAmount(0); },
@@ -60,21 +53,7 @@ export function GoalsPage() {
           })}
         </ul>
       )}
-      <Sheet open={open} onClose={() => setOpen(false)} title="Tujuan baru">
-        <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); create.mutate(); }}>
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Ikon">
-            {GOAL_ICONS.map((i) => {
-              const I = iconByName(i.name);
-              return <button key={i.name} type="button" aria-label={i.label} title={i.label} aria-pressed={icon === i.name} onClick={() => setIcon(i.name)} className={`grid size-11 shrink-0 place-items-center rounded-xl border outline-none focus-visible:ring-3 focus-visible:ring-ring/40 ${icon === i.name ? 'border-primary bg-secondary text-primary' : 'text-muted-foreground'}`}><I className="size-5" aria-hidden /></button>;
-            })}
-          </div>
-          <Field label="Nama tujuan">{(id) => <Input id={id} value={name} onChange={(e) => setName(e.target.value)} placeholder="Mis. Dana darurat" required />}</Field>
-          <Field label="Target nominal">{(id) => <MoneyInput id={id} value={target} onChange={setTarget} />}</Field>
-          <Field label="Tanggal target (opsional)">{(id) => <Input id={id} type="date" value={targetDate} onChange={(e) => setTargetDate(e.target.value)} />}</Field>
-          <ErrorNote error={create.error} />
-          <Button type="submit" size="lg" shape="pill" className="w-full" disabled={!name.trim() || target <= 0 || create.isPending}>Simpan tujuan</Button>
-        </form>
-      </Sheet>
+      <GoalWizard open={open} onClose={() => setOpen(false)} />
       <Sheet open={!!funding} onClose={() => setFunding(null)} title={`Setor ke ${funding?.name ?? ''}`}>
         <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); fund.mutate(); }}>
           <Field label="Nominal setoran">{(id) => <MoneyInput id={id} large autoFocus value={amount} onChange={setAmount} />}</Field>

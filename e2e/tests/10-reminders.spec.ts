@@ -81,3 +81,25 @@ test('pengingat di Android menjadwalkan notifikasi lokal', async ({ page }) => {
   expect(scheduled[0]!.body).toContain('Cicilan motor');
   await shot(page, '34-pengingat-android');
 });
+
+test('kalkulator nominal: hitung di keypad lalu pakai hasilnya', async ({ page }) => {
+  await register(page, 'Kiki');
+  await page.goto('/tujuan');
+  await page.getByRole('button', { name: '+ Tujuan' }).click();
+  const dlg = page.getByRole('dialog', { name: 'Tujuan baru' });
+  await dlg.getByRole('button', { name: 'Lainnya' }).click();
+  await dlg.getByRole('button', { name: /Tambah sendiri/ }).click();
+  await dlg.getByRole('button', { name: 'Kalkulator', exact: true }).click();
+  const pad = dlg.getByRole('group', { name: 'Kalkulator nominal' });
+  await pad.getByRole('button', { name: '5', exact: true }).click();
+  await pad.getByRole('button', { name: '000', exact: true }).click();
+  await pad.getByRole('button', { name: 'Tambah' }).click();
+  await pad.getByRole('button', { name: '2', exact: true }).click();
+  await pad.getByRole('button', { name: '00', exact: true }).click();
+  await pad.getByRole('button', { name: 'Kali' }).click();
+  await pad.getByRole('button', { name: '3', exact: true }).click();
+  await expect(pad.getByTestId('calc-expression')).toContainText('5.000+200×3 = 5.600');
+  await shot(page, '35-kalkulator');
+  await pad.getByRole('button', { name: 'OK' }).click();
+  await expect(dlg.getByLabel('Target nominal')).toHaveValue('5.600');
+});

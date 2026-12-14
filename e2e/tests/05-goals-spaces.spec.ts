@@ -7,9 +7,14 @@ test('tujuan: buat dan setor', async ({ page }) => {
   await expect(page.getByText('Belum ada tujuan')).toBeVisible();
   await page.getByRole('button', { name: '+ Tujuan' }).click();
   const dlg = page.getByRole('dialog', { name: 'Tujuan baru' });
+  await expect(dlg.getByText('Mau nabung untuk apa?')).toBeVisible();
+  await shot(page, '19a-tujuan-kategori');
+  await dlg.getByRole('button', { name: 'Dana Darurat' }).click();
+  await expect(dlg.getByText('Mulai dari template?')).toBeVisible();
+  await shot(page, '19b-tujuan-template');
+  await dlg.getByRole('button', { name: /Tambah sendiri/ }).click();
   await dlg.getByLabel('Nama tujuan').fill('Dana darurat');
   await dlg.getByLabel('Target nominal').fill('10000000');
-  await dlg.getByRole('button', { name: 'Dana darurat' }).click();
   await shot(page, '19-tujuan-form');
   await dlg.getByRole('button', { name: 'Simpan tujuan' }).click();
   await expect(page.getByTestId('goal-card')).toContainText('Dana darurat');
@@ -20,6 +25,28 @@ test('tujuan: buat dan setor', async ({ page }) => {
   await expect(page.getByText('25% tercapai')).toBeVisible();
   await expect(page.getByRole('progressbar', { name: 'Progres Dana darurat' })).toHaveAttribute('aria-valuenow', '25');
   await shot(page, '20-tujuan');
+});
+
+test('tujuan: template menghitung setoran bulanan', async ({ page }) => {
+  await register(page, 'Dewi');
+  await page.goto('/tujuan');
+  await page.getByRole('button', { name: '+ Tujuan' }).click();
+  const dlg = page.getByRole('dialog', { name: 'Tujuan baru' });
+  await dlg.getByRole('button', { name: 'Liburan' }).click();
+  await dlg.getByRole('button', { name: /Liburan ke Bali/ }).click();
+  await expect(dlg.getByLabel('Nama tujuan')).toHaveValue('Liburan ke Bali');
+  await expect(dlg.getByTestId('monthly-hint')).toContainText('250.000');
+  await dlg.getByRole('button', { name: '6 bln' }).click();
+  await expect(dlg.getByTestId('monthly-hint')).toContainText('500.000');
+  await dlg.getByRole('button', { name: 'Kembali' }).click();
+  await expect(dlg.getByText('Mulai dari template?')).toBeVisible();
+  await dlg.getByRole('button', { name: 'Kembali' }).click();
+  await expect(dlg.getByText('Mau nabung untuk apa?')).toBeVisible();
+  await dlg.getByRole('button', { name: 'Liburan' }).click();
+  await dlg.getByRole('button', { name: /Liburan ke Bali/ }).click();
+  await shot(page, '19c-tujuan-template-terisi');
+  await dlg.getByRole('button', { name: 'Simpan tujuan' }).click();
+  await expect(page.getByTestId('goal-card')).toContainText('Liburan ke Bali');
 });
 
 test('space keluarga: undang anggota, catat bersama, laporan per anggota, keluar', async ({ browser }) => {
