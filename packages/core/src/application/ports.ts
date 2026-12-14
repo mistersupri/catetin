@@ -1,5 +1,5 @@
 import type {
-  AssetKind, Budget, Category, Debt, Goal, Holding, HoldingTrade, Member, MemberView, Quote, Space,
+  AssetKind, Budget, Capture, CaptureStatus, Category, Debt, GmailConnection, Goal, Holding, HoldingTrade, Member, MemberView, Quote, Space,
   Transaction, TransactionType, User, Wallet,
 } from '../domain/entities.js';
 
@@ -79,6 +79,23 @@ export interface DebtRepository {
   delete(id: string): Promise<void>;
 }
 
+export interface CaptureRepository {
+  /** Inserts unless (spaceId, source, externalId) already exists. Returns false when it did. */
+  insertIfNew(c: Capture): Promise<boolean>;
+  findById(id: string): Promise<Capture | null>;
+  listBySpace(spaceId: string, status: CaptureStatus, limit: number): Promise<Capture[]>;
+  /** Captures (any status except dismissed) that happened at or after `sinceIso`, for duplicate checks. */
+  listSince(spaceId: string, sinceIso: string): Promise<Capture[]>;
+  countByStatus(spaceId: string, status: CaptureStatus): Promise<number>;
+  update(c: Capture): Promise<void>;
+}
+export interface GmailConnectionRepository {
+  upsert(c: GmailConnection): Promise<void>;
+  findByUser(userId: string): Promise<GmailConnection | null>;
+  listAll(): Promise<GmailConnection[]>;
+  delete(userId: string): Promise<void>;
+}
+
 /* ---------- Service ports ---------- */
 export interface PasswordHasher {
   hash(plain: string): Promise<string>;
@@ -99,6 +116,38 @@ export interface Clock {
 export interface MarketDataProvider {
   /** Rupiah quote for one instrument, or null when unavailable. */
   getQuote(kind: AssetKind, symbol: string): Promise<Quote | null>;
+}
+
+export interface EmailMessage {
+  id: string;
+  from: string;
+  subject: string;
+  /** Plain text, already trimmed to a size that is safe to process. */
+  body: string;
+  receivedAt: string;
+}
+export interface GmailClient {
+  authUrl(state: string): string;
+  exchange(code: string): Promise<{ refreshToken: string | null; email: string }>;
+  /** Payment-looking messages received at or after `sinceEpochSec`. */
+  fetchRecent(refreshToken: string, sinceEpochSec: number): Promise<EmailMessage[]>;
+  revoke(refreshToken: string): Promise<void>;
+}
+/** Encrypts secrets (OAuth refresh tokens) before they touch the database. */
+export interface SecretBox {
+  encrypt(plain: string): string;
+  decrypt(enc: string): string;
+}
+/** What an e-mail says about one payment. `null` from the extractor means "not a payment". */
+export interface EmailReading {
+  type: 'expense' | 'income';
+  amount: number;
+  merchant: string;
+  categoryName: string | null;
+  reference: string | null;
+}
+export interface EmailExtractor {
+  extract(msg: EmailMessage, expenseCategoryNames: string[]): Promise<EmailReading | null>;
 }
 
 export interface ReceiptImage { mimeType: string; base64: string }
@@ -124,6 +173,8 @@ export interface Deps {
   goals: GoalRepository;
   holdings: HoldingRepository;
   debts: DebtRepository;
+  captures: CaptureRepository;
+  gmailConnections: GmailConnectionRepository;
   hasher: PasswordHasher;
   tokens: TokenService;
   ids: IdGenerator;
@@ -131,4 +182,9 @@ export interface Deps {
   market: MarketDataProvider;
   /** Optional: receipt OCR is only available when a scanner is configured. */
   receipts?: ReceiptScanner;
+  /** Optional: Gmail integration is only available when a client and secret box are configured. */
+  gmail?: GmailClient;
+  secrets?: SecretBox;
+  /** Optional smarter e-mail reader (e.g. Gemini). Falls back to the built-in rules. */
+  emailExtractor?: EmailExtractor;
 }

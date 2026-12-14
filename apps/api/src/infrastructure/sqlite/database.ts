@@ -62,6 +62,22 @@ const MIGRATIONS: string[] = [
     due_date TEXT, note TEXT NOT NULL, created_by TEXT NOT NULL, created_at TEXT NOT NULL
   );
   `,
+  `
+  CREATE TABLE captures (
+    id TEXT PRIMARY KEY, space_id TEXT NOT NULL REFERENCES spaces(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL REFERENCES users(id), source TEXT NOT NULL, external_id TEXT NOT NULL,
+    type TEXT NOT NULL, amount INTEGER NOT NULL, merchant TEXT NOT NULL, note TEXT NOT NULL,
+    category_id TEXT REFERENCES categories(id), occurred_at TEXT NOT NULL, reference TEXT,
+    status TEXT NOT NULL, duplicate_of TEXT, transaction_id TEXT, created_at TEXT NOT NULL,
+    UNIQUE (space_id, source, external_id)
+  );
+  CREATE INDEX idx_captures_space_status ON captures(space_id, status, occurred_at);
+  CREATE TABLE gmail_connections (
+    user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    space_id TEXT NOT NULL REFERENCES spaces(id) ON DELETE CASCADE,
+    email TEXT NOT NULL, refresh_token_enc TEXT NOT NULL, connected_at TEXT NOT NULL, last_sync_at TEXT
+  );
+  `,
 ];
 
 /** Opens the database and applies pending migrations (tracked in `PRAGMA user_version`). */

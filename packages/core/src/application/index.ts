@@ -1,7 +1,9 @@
 import type { Deps } from './ports.js';
 import { authUseCases } from './auth.js';
 import { budgetUseCases } from './budgets.js';
+import { captureUseCases } from './captures.js';
 import { debtUseCases } from './debts.js';
+import { gmailUseCases } from './gmail.js';
 import { goalUseCases } from './goals.js';
 import { marketUseCases } from './market.js';
 import { portfolioUseCases } from './portfolio.js';
@@ -19,6 +21,8 @@ export function createApplication(deps: Deps) {
     wallets: walletUseCases(deps),
     transactions: transactionUseCases(deps),
     budgets: budgetUseCases(deps),
+    captures: captureUseCases(deps),
+    gmail: gmailUseCases(deps),
     goals: goalUseCases(deps),
     debts: debtUseCases(deps),
     portfolio: portfolioUseCases(deps),

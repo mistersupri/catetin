@@ -8,6 +8,7 @@ import { BudgetsPage } from './pages/Budgets';
 import { DashboardPage } from './pages/Dashboard';
 import { DebtsPage } from './pages/Debts';
 import { GoalsPage } from './pages/Goals';
+import { InboxPage } from './pages/Inbox';
 import { HoldingDetailPage, InvestmentsPage, MarketPage } from './pages/Investments';
 import { ReportsPage } from './pages/Reports';
 import { SpacesPage } from './pages/Spaces';
@@ -27,6 +28,7 @@ export function App() {
         }
       >
         <Route index element={<DashboardPage />} />
+        <Route path="kotak-masuk" element={<InboxPage />} />
         <Route path="transaksi" element={<TransactionsPage />} />
         <Route path="laporan" element={<ReportsPage />} />
         <Route path="anggaran" element={<BudgetsPage />} />

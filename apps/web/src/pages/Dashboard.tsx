@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { ChevronRight, Flame, Receipt, TrendingUp } from 'lucide-react';
+import { ChevronRight, Flame, Inbox, Receipt, TrendingUp } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAddTransaction } from '../components/Layout';
 import { Button, Card, EmptyState, IconTile, Money, ProgressBar, Spinner, usePrivacy } from '../components/kit';
@@ -20,6 +20,7 @@ export function DashboardPage() {
   const { user, space } = useSession();
   const month = currentMonth();
   const q = useQuery({ queryKey: ['dashboard', space.id, month], queryFn: () => api.dashboard(space.id, month, todayStr()) });
+  const inbox = useQuery({ queryKey: ['capture-counts', space.id], queryFn: () => api.captureCounts(space.id) });
   const add = useAddTransaction();
   const privacy = usePrivacy();
   if (q.isLoading || !q.data) return <Spinner />;
@@ -56,6 +57,14 @@ export function DashboardPage() {
           <span>Kekayaan bersih (saldo + investasi)</span><span className="num font-semibold text-foreground" data-testid="net-worth">{mask(d.netWorth)}</span>
         </div>
       </section>
+
+      {!!inbox.data?.pending && (
+        <Link to="/kotak-masuk" data-testid="inbox-card" className="flex items-center gap-3 rounded-2xl bg-secondary px-4 py-3 text-secondary-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/40">
+          <Inbox size={20} className="shrink-0" aria-hidden />
+          <span className="min-w-0 flex-1 text-sm font-semibold">{inbox.data.pending} pembayaran terbaca otomatis, menunggu kamu catat</span>
+          <ChevronRight size={18} className="shrink-0" aria-hidden />
+        </Link>
+      )}
 
       <div className="grid grid-cols-2 gap-3">
         <Card><p className="text-xs font-semibold text-muted-foreground">Pemasukan bulan ini</p><p className="mt-1 text-lg font-extrabold"><Money value={d.income} tone="income" /></p></Card>

@@ -1,12 +1,12 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChartColumn, ChartPie, HandCoins, House, LineChart, Plus, ReceiptText, Target, TrendingUp, UserRound, Users, Wallet } from 'lucide-react';
+import { ChartColumn, ChartPie, HandCoins, House, Inbox, LineChart, Plus, ReceiptText, Target, TrendingUp, UserRound, Users, Wallet } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { createContext, useContext, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import type { QuickEntry } from '@catetin/core';
 import { AddTransactionSheet } from '../features/transactions/AddTransactionSheet';
 import { CaptureChooser, OfflineNotice, type CaptureMode } from '../features/transactions/CaptureChooser';
-import { NotificationSheet } from '../features/transactions/NotificationSheet';
-import { NotificationCapture } from '../lib/notificationCapture';
+import { useNotificationSync } from '../lib/captureSync';
 import { ReceiptSheet } from '../features/transactions/ReceiptSheet';
 import { QuickEntrySheet } from '../features/transactions/QuickEntrySheet';
 import { SplitBillSheet } from '../features/transactions/SplitBillSheet';
@@ -30,8 +30,9 @@ const bottom = [
   { to: '/akun', label: 'Akun', icon: UserRound },
 ] as const;
 
-const side = [
+const side: { to: string; label: string; icon: LucideIcon; end?: boolean; badge?: boolean }[] = [
   { to: '/', label: 'Beranda', icon: House, end: true },
+  { to: '/kotak-masuk', label: 'Kotak masuk', icon: Inbox, badge: true },
   { to: '/transaksi', label: 'Transaksi', icon: ReceiptText },
   { to: '/laporan', label: 'Laporan', icon: ChartColumn },
   { to: '/anggaran', label: 'Anggaran', icon: ChartPie },
@@ -54,6 +55,8 @@ export function Layout() {
   const { online, pending } = useConnectivity();
   const close = () => { setStep(null); setPrefill(null); };
   // Keep what the entry form needs in cache so recording keeps working offline.
+  useNotificationSync(space.id);
+  const counts = useQuery({ queryKey: ['capture-counts', space.id], queryFn: () => api.captureCounts(space.id), refetchInterval: 60_000 });
   useQuery({ queryKey: ['wallets', space.id], queryFn: () => api.wallets(space.id) });
   useQuery({ queryKey: ['categories', space.id], queryFn: () => api.categories(space.id) });
 
@@ -69,9 +72,10 @@ export function Layout() {
         <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r px-4 py-6 md:flex">
           <Link to="/" className="mb-6 px-3"><Wordmark /></Link>
           <nav aria-label="Menu utama" className="flex flex-col gap-0.5">
-            {side.map(({ to, label, icon: I, ...r }) => (
-              <NavLink key={to} to={to} end={'end' in r} className={({ isActive }) => cx('flex min-h-10 items-center gap-3 rounded-xl px-3 text-sm font-semibold transition-colors', isActive ? 'bg-secondary text-secondary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground')}>
+            {side.map(({ to, label, icon: I, end, badge }) => (
+              <NavLink key={to} to={to} end={end} className={({ isActive }) => cx('flex min-h-10 items-center gap-3 rounded-xl px-3 text-sm font-semibold transition-colors', isActive ? 'bg-secondary text-secondary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground')}>
                 <I className="size-[18px]" aria-hidden />{label}
+                {badge && !!counts.data?.pending && <span data-testid="inbox-badge" className="ml-auto grid min-w-5 place-items-center rounded-full bg-primary px-1.5 text-[11px] font-bold leading-5 text-primary-foreground">{counts.data.pending}</span>}
               </NavLink>
             ))}
           </nav>
@@ -119,13 +123,12 @@ export function Layout() {
 
       <CaptureChooser
         open={step === 'choose'} onClose={close}
-        onPick={(m) => { if (m === 'debt') { close(); nav('/hutang'); } else setStep(m); }}
+        onPick={(m) => { if (m === 'debt') { close(); nav('/hutang'); } else if (m === 'notification') { close(); nav('/kotak-masuk'); } else setStep(m); }}
       />
       <QuickEntrySheet
         open={step === 'type' || step === 'voice'} voice={step === 'voice'} onClose={close}
         onParsed={(e) => { setPrefill(e); setStep('manual'); }}
       />
-      <NotificationSheet open={step === 'notification'} onClose={close} onPick={(e, id) => { setPrefill(e); setStep('manual'); void NotificationCapture.dismiss({ id }); }} />
       <ReceiptSheet open={step === 'receipt'} onClose={close} onRead={(e) => { setPrefill(e); setStep('manual'); }} />
       <SplitBillSheet open={step === 'split'} onClose={close} />
       <AddTransactionSheet open={step === 'manual'} onClose={close} initial={prefill} />

@@ -8,7 +8,7 @@ import { iconByName } from '../../lib/icons';
 import { enqueueTransaction, isNetworkError } from '../../lib/offline';
 import { useSession } from '../../lib/session';
 
-export function AddTransactionSheet({ open, onClose, initial }: { open: boolean; onClose(): void; initial?: QuickEntry | null }) {
+export function AddTransactionSheet({ open, onClose, initial }: { open: boolean; onClose(): void; initial?: (QuickEntry & { captureId?: string }) | null }) {
   const { space } = useSession();
   const qc = useQueryClient();
   const wallets = useQuery({ queryKey: ['wallets', space.id], queryFn: () => api.wallets(space.id), enabled: open });
@@ -29,11 +29,13 @@ export function AddTransactionSheet({ open, onClose, initial }: { open: boolean;
   // Wallets belong to a space: forget the selection when switching spaces.
   useEffect(() => { setWalletId(''); setToWalletId(''); setCategoryId(''); }, [space.id]);
   const idRef = useRef(crypto.randomUUID());
+  const [captureId, setCaptureId] = useState<string | undefined>();
   useEffect(() => {
     if (open && initial) {
       setType(initial.type); setAmount(initial.amount); setCategoryId(initial.categoryId ?? ''); setNote(initial.note);
       if (initial.date) setDate(initial.date);
-    }
+      setCaptureId(initial.captureId);
+    } else if (open) setCaptureId(undefined);
   }, [open, initial]);
 
   const cats = (categories.data?.categories ?? []).filter((c) => c.type === type);
@@ -42,7 +44,7 @@ export function AddTransactionSheet({ open, onClose, initial }: { open: boolean;
     mutationFn: async () => {
       const tx = {
         id: idRef.current, type, amount, walletId, toWalletId: type === 'transfer' ? toWalletId : null,
-        categoryId: type === 'transfer' ? null : categoryId, note, date,
+        categoryId: type === 'transfer' ? null : categoryId, note, date, captureId,
       };
       try {
         await api.createTransaction(space.id, tx);
@@ -54,6 +56,7 @@ export function AddTransactionSheet({ open, onClose, initial }: { open: boolean;
     },
     onSuccess: async () => {
       idRef.current = crypto.randomUUID();
+      setCaptureId(undefined);
       void qc.invalidateQueries(); // don't await: paused (offline) refetches never settle
       setType('expense'); setAmount(0); setNote(''); setCategoryId(''); setToWalletId(''); setDate(todayStr());
       onClose();

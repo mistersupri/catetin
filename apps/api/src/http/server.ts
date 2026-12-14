@@ -22,7 +22,7 @@ declare module 'fastify' {
   }
 }
 
-export function buildServer(c: Container, config: Pick<Config, 'corsOrigin' | 'authRateLimit'>): FastifyInstance {
+export function buildServer(c: Container, config: Pick<Config, 'corsOrigin' | 'authRateLimit' | 'webUrl'>): FastifyInstance {
   const server = Fastify({ logger: false, bodyLimit: 100_000 });
   void server.register(cors, { origin: config.corsOrigin });
 
@@ -70,6 +70,20 @@ export function buildServer(c: Container, config: Pick<Config, 'corsOrigin' | 'a
   server.get('/api/v1/market/quote', async (req) => {
     const q = z.object({ kind: z.enum(['gold', 'stock']), symbol: z.string().default('GOLD') }).parse(req.query);
     return { quote: await app.market.quote(q.kind, q.symbol) };
+  });
+
+  /** Google sends the browser here after sign-in. No bearer token: the signed `state` identifies the user. */
+  server.get('/api/v1/gmail/callback', async (req, reply) => {
+    const q = z.object({ code: z.string().optional(), state: z.string().optional(), error: z.string().optional() }).parse(req.query);
+    const back = (result: string) => reply.redirect(`${config.webUrl}/kotak-masuk?gmail=${result}`);
+    if (q.error || !q.code || !q.state) return back('denied');
+    try {
+      await app.gmail.completeConnect(q.code, q.state);
+      return back('connected');
+    } catch (e) {
+      if (!(e instanceof DomainError)) console.error('gmail callback', e);
+      return back('error');
+    }
   });
 
   /* ---------- authenticated ---------- */
@@ -122,6 +136,44 @@ export function buildServer(c: Container, config: Pick<Config, 'corsOrigin' | 'a
       return { receipt: await app.receipts.scan(req.userId, sid.parse(req.params).sid, { mimeType: body.mimeType, base64: body.image }) };
     });
 
+    r.get('/api/v1/captures/config', async () => ({ gmailAvailable: app.gmail.available() }));
+    r.get('/api/v1/spaces/:sid/captures', async (req) => {
+      const q = z.object({ status: z.enum(['pending', 'duplicate', 'dismissed', 'accepted']).default('pending') }).parse(req.query);
+      return { captures: await app.captures.list(req.userId, sid.parse(req.params).sid, q.status) };
+    });
+    r.get('/api/v1/spaces/:sid/captures/counts', async (req) => app.captures.counts(req.userId, sid.parse(req.params).sid));
+    r.post('/api/v1/spaces/:sid/captures/batch', async (req) => {
+      const body = z.object({
+        items: z.array(z.object({
+          externalId: z.string().min(1).max(300), type: z.enum(['expense', 'income']), amount: money,
+          merchant: z.string().max(200), note: z.string().max(300).optional(), categoryId: z.string().nullish(),
+          occurredAt: z.string(), reference: z.string().max(80).nullish(),
+        })).max(100),
+      }).parse(req.body);
+      return app.captures.ingest(req.userId, sid.parse(req.params).sid, body.items.map((i) => ({ ...i, source: 'notification' as const })));
+    });
+    r.post('/api/v1/spaces/:sid/captures/:id/dismiss', async (req, reply) => {
+      const p = sid.extend(id.shape).parse(req.params);
+      await app.captures.dismiss(req.userId, p.sid, p.id);
+      return reply.code(204).send();
+    });
+    r.post('/api/v1/spaces/:sid/captures/:id/restore', async (req, reply) => {
+      const p = sid.extend(id.shape).parse(req.params);
+      await app.captures.restore(req.userId, p.sid, p.id);
+      return reply.code(204).send();
+    });
+
+    r.get('/api/v1/gmail/status', async (req) => ({ available: app.gmail.available(), readsWithAi: app.gmail.readsWithAi(), ...(await app.gmail.status(req.userId)) }));
+    r.post('/api/v1/gmail/connect', async (req) => {
+      const body = z.object({ spaceId: z.string() }).parse(req.body);
+      return { url: await app.gmail.connectUrl(req.userId, body.spaceId) };
+    });
+    r.post('/api/v1/gmail/sync', async (req) => app.gmail.sync(req.userId));
+    r.delete('/api/v1/gmail', async (req, reply) => {
+      await app.gmail.disconnect(req.userId);
+      return reply.code(204).send();
+    });
+
     r.get('/api/v1/spaces/:sid/categories', async (req) => ({ categories: await app.transactions.categories(req.userId, sid.parse(req.params).sid) }));
 
     r.get('/api/v1/spaces/:sid/transactions', async (req) => {
@@ -140,7 +192,7 @@ export function buildServer(c: Container, config: Pick<Config, 'corsOrigin' | 'a
       const body = z.object({
         type: z.enum(['expense', 'income', 'transfer']), amount: money, walletId: z.string(),
         toWalletId: z.string().nullish(), categoryId: z.string().nullish(), note: z.string().optional(), date,
-        id: z.string().uuid().optional(),
+        id: z.string().uuid().optional(), captureId: z.string().optional(),
       }).parse(req.body);
       return reply.code(201).send({ transaction: await app.transactions.record(req.userId, sid.parse(req.params).sid, body) });
     });

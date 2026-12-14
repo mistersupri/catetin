@@ -85,9 +85,55 @@ describe('notification parser', () => {
     expect(parseNotification('GoPay', 'Pembayaran GoFood Rp45.000 berhasil', cats)).toMatchObject({ type: 'expense', amount: 45000, categoryId: 'food' });
     expect(parseNotification('BCA mobile', 'Transfer masuk Rp 1.250.000,00 dari BUDI', cats)).toMatchObject({ type: 'income', amount: 1_250_000 });
   });
+  it('does not treat "terima kasih" as incoming money', () => {
+    expect(parseNotification('Gojek', 'Terima kasih! Pembayaran GoFood Rp45.000 berhasil', cats)).toMatchObject({ type: 'expense', amount: 45000 });
+    expect(parseNotification('DANA', 'Kamu menerima Rp20.000 dari Sari', cats)).toMatchObject({ type: 'income' });
+  });
   it('refuses ambiguous or amount-less notifications', () => {
     expect(parseNotification('Promo', 'Diskon sampai Rp50.000 untukmu', cats)).toBeNull();
     expect(parseNotification('Bank', 'Transfer masuk dan pembayaran Rp10.000', cats)).toBeNull();
     expect(parseNotification('Bank', 'Pembayaran berhasil', cats)).toBeNull();
+  });
+});
+
+import { extractReference, isSamePayment, findOriginal } from './dedupe.js';
+
+describe('duplicate detection', () => {
+  const base = { type: 'expense' as const, amount: 45000, merchant: 'GoPay', reference: null };
+  const t = (min: number) => new Date(Date.UTC(2026, 11, 14, 5, min)).toISOString();
+
+  it('matches a notification and an e-mail within minutes', () => {
+    expect(isSamePayment({ ...base, source: 'notification', occurredAt: t(0) }, { ...base, merchant: 'Gojek', source: 'gmail', occurredAt: t(9) })).toBe(true);
+  });
+  it('needs a shared merchant when the e-mail is hours late', () => {
+    const n = { ...base, source: 'notification' as const, merchant: 'Gojek GoFood', occurredAt: t(0) };
+    expect(isSamePayment(n, { ...base, source: 'gmail', merchant: 'Gojek', occurredAt: t(180) })).toBe(true);
+    expect(isSamePayment(n, { ...base, source: 'gmail', merchant: 'Tokopedia', occurredAt: t(180) })).toBe(false);
+    expect(isSamePayment(n, { ...base, source: 'gmail', merchant: 'Gojek', occurredAt: t(60 * 8) })).toBe(false);
+  });
+  it('never merges different amounts or types', () => {
+    const n = { ...base, source: 'notification' as const, occurredAt: t(0) };
+    expect(isSamePayment(n, { ...base, source: 'gmail', amount: 45001, occurredAt: t(1) })).toBe(false);
+    expect(isSamePayment(n, { ...base, source: 'gmail', type: 'income', occurredAt: t(1) })).toBe(false);
+  });
+  it('keeps two identical payments from the same source apart, unless the reference is equal', () => {
+    const a = { ...base, source: 'notification' as const, occurredAt: t(0) };
+    expect(isSamePayment(a, { ...a, occurredAt: t(2) })).toBe(false);
+    expect(isSamePayment({ ...a, reference: 'INV123456' }, { ...a, reference: 'inv-123456', occurredAt: t(2) })).toBe(true);
+  });
+  it('reference numbers decide even when times are far apart or differ', () => {
+    const a = { ...base, source: 'notification' as const, occurredAt: t(0), reference: 'INV123456' };
+    expect(isSamePayment(a, { ...base, source: 'gmail', occurredAt: t(600), reference: 'INV123456' })).toBe(true);
+    expect(isSamePayment(a, { ...base, source: 'gmail', occurredAt: t(1), reference: 'INV999999' })).toBe(false);
+  });
+  it('reads reference numbers from text', () => {
+    expect(extractReference('Pembayaran berhasil. No. Referensi: 8841209933 Rp45.000')).toBe('8841209933');
+    expect(extractReference('Invoice INV/20261214/XVIII/123456 lunas')).toBe('INV20261214XVIII123456');
+    expect(extractReference('Terima kasih sudah belanja')).toBeNull();
+  });
+  it('picks the earliest canonical capture as the original', () => {
+    const mk = (id: string, status: 'pending' | 'duplicate', createdAt: string) => ({ ...base, id, status, createdAt, source: 'notification' as const, occurredAt: t(0) });
+    const found = findOriginal({ ...base, source: 'gmail', occurredAt: t(2) }, [mk('late', 'pending', '2026-12-14T05:02:00Z'), mk('dup', 'duplicate', '2026-12-14T05:00:00Z'), mk('first', 'pending', '2026-12-14T05:01:00Z')]);
+    expect(found?.id).toBe('first');
   });
 });

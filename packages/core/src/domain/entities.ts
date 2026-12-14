@@ -166,3 +166,40 @@ export interface Debt {
   createdBy: string;
   createdAt: string;
 }
+
+export type CaptureSource = 'notification' | 'gmail';
+/** `duplicate`: the same payment was already captured from another source (see `duplicateOf`). */
+export type CaptureStatus = 'pending' | 'accepted' | 'dismissed' | 'duplicate';
+
+/** A payment noticed automatically (Android notification or Gmail) and waiting for the user to confirm. */
+export interface Capture {
+  id: string;
+  spaceId: string;
+  userId: string;
+  source: CaptureSource;
+  /** Id in the source (notification key, Gmail message id). Unique per space + source. */
+  externalId: string;
+  type: 'expense' | 'income';
+  amount: number;
+  merchant: string;
+  note: string;
+  categoryId: string | null;
+  /** When the payment happened (ISO timestamp). */
+  occurredAt: string;
+  /** Bank/merchant reference number when one was found. */
+  reference: string | null;
+  status: CaptureStatus;
+  duplicateOf: string | null;
+  transactionId: string | null;
+  createdAt: string;
+}
+
+export interface GmailConnection {
+  userId: string;
+  spaceId: string;
+  email: string;
+  /** Encrypted at rest; never leaves the server. */
+  refreshTokenEnc: string;
+  connectedAt: string;
+  lastSyncAt: string | null;
+}

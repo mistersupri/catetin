@@ -10,6 +10,16 @@ export interface Config {
   geminiApiKey: string | null;
   geminiModel: string;
   receiptProvider: 'gemini' | 'simulated' | 'none';
+  googleClientId: string | null;
+  googleClientSecret: string | null;
+  /** Public address of this API, used for the Google redirect URI. */
+  publicApiUrl: string;
+  /** Where the browser lands after Google sign-in (the web app). Empty = same origin. */
+  webUrl: string;
+  gmailProvider: 'google' | 'simulated' | 'none';
+  gmailSyncMinutes: number;
+  /** Key for encrypting stored OAuth tokens. Defaults to the JWT secret. */
+  encryptionKey: string;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -26,6 +36,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     authRateLimit: Number(env.AUTH_RATE_LIMIT ?? 20),
     geminiApiKey: env.GEMINI_API_KEY || null,
     geminiModel: env.GEMINI_MODEL || 'gemini-2.5-flash',
+    googleClientId: env.GOOGLE_CLIENT_ID || null,
+    googleClientSecret: env.GOOGLE_CLIENT_SECRET || null,
+    publicApiUrl: (env.PUBLIC_API_URL ?? `http://localhost:${env.PORT ?? 3001}`).replace(/\/+$/, ''),
+    webUrl: (env.WEB_URL ?? '').replace(/\/+$/, ''),
+    gmailProvider: env.GMAIL_PROVIDER === 'simulated' ? 'simulated' : env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET ? 'google' : 'none',
+    encryptionKey: env.ENCRYPTION_KEY || env.JWT_SECRET || 'dev-only-insecure-secret',
+    gmailSyncMinutes: Number(env.GMAIL_SYNC_MINUTES ?? 15),
     receiptProvider: env.RECEIPT_PROVIDER === 'simulated' ? 'simulated' : env.GEMINI_API_KEY ? 'gemini' : 'none',
   };
 }

@@ -6,6 +6,11 @@ const config = loadConfig();
 const container = buildContainer(config);
 const server = buildServer(container, config);
 
+const timer = config.gmailSyncMinutes > 0
+  ? setInterval(() => void container.app.gmail.syncAll().catch((e) => console.error('gmail sync', e)), config.gmailSyncMinutes * 60_000)
+  : null;
+timer?.unref();
+
 for (const sig of ['SIGINT', 'SIGTERM'] as const) {
   process.on(sig, () => void server.close().then(() => { container.close(); process.exit(0); }));
 }
