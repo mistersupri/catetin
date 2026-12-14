@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test';
 import { asAndroid, pick, register, shot } from './helpers';
 
+// The app counts days in WIB, so the test must too (the CI runner is UTC).
 const plus = (n: number) => {
-  const d = new Date(); d.setDate(d.getDate() + n);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const wib = new Date(Date.now() + 7 * 3600_000 + n * 86_400_000);
+  return wib.toISOString().slice(0, 10);
 };
 
 test('pengingat: tagihan berulang, hutang bertanggal muncul otomatis, dasbor mengingatkan', async ({ page }) => {
