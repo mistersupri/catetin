@@ -35,6 +35,17 @@ describe('proxy and headers', () => {
     await s.close(); c.close();
   });
 
+  it('allows PUT, PATCH and DELETE in CORS preflight (Android app calls the API cross-origin)', async () => {
+    const config = { ...base, corsOrigin: ['https://localhost'] };
+    const c = buildContainer(config); const s = buildServer(c, config);
+    for (const method of ['PUT', 'PATCH', 'DELETE']) {
+      const r = await s.inject({ method: 'OPTIONS', url: '/api/v1/spaces/x/budgets', headers: { origin: 'https://localhost', 'access-control-request-method': method, 'access-control-request-headers': 'authorization,content-type' } });
+      expect(r.statusCode).toBe(204);
+      expect(r.headers['access-control-allow-methods']).toContain(method);
+    }
+    await s.close(); c.close();
+  });
+
   it('ignores a spoofed X-Forwarded-For when no proxy is trusted', async () => {
     const config = { ...base, trustProxy: false };
     const c = buildContainer(config); const s = buildServer(c, config);
