@@ -90,6 +90,16 @@ jobs:
           test "$(docker exec api id -u)" != "0"   # not root
           docker exec api node dist/backup.js
           docker inspect --format '{{.State.Health.Status}}' api || true
+      - name: A root-owned data volume (older install) works after the init step
+        run: |
+          docker volume create olddata
+          docker run --rm -v olddata:/data --user 0:0 --entrypoint sh catetin-api:ci -c 'touch /data/catetin.db && chown -R 0:0 /data'
+          # Without init the unprivileged API cannot open the database (the bug this guards against).
+          if docker run --rm -v olddata:/data catetin-api:ci node -e "new (process.getBuiltinModule('node:sqlite').DatabaseSync)('/data/catetin.db').exec('create table if not exists t(x)')" 2>/dev/null; then
+            echo "expected the root-owned volume to be unwritable for the node user"; exit 1
+          fi
+          docker run --rm -v olddata:/data --user 0:0 --entrypoint chown catetin-api:ci -R node:node /data
+          docker run --rm -v olddata:/data catetin-api:ci node -e "new (process.getBuiltinModule('node:sqlite').DatabaseSync)('/data/catetin.db').exec('create table if not exists t(x)'); console.log('writable')"
       - name: Web image serves the app and proxies the API
         run: |
           docker network create ci

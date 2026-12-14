@@ -51,6 +51,10 @@ Lalu aktifkan **SSL/TLS > Edge Certificates > Always Use HTTPS** (opsional: HSTS
 
 Setelah mengubah `.env`: `docker compose up -d` (hanya layanan yang berubah yang dibuat ulang).
 
+## Troubleshooting
+- **`unable to open database file` saat API start**: volume `/data` dimiliki root (dibuat versi lama, atau bind mount). Service `init` di compose memperbaikinya otomatis tiap `docker compose up -d`. Kalau kamu menjalankan API tanpa compose ini: `docker run --rm -v VOLUME:/data --user 0:0 --entrypoint chown IMAGE -R node:node /data`.
+- Cek siapa pemilik folder: `docker compose run --rm --no-deps --entrypoint ls api -ld /data`.
+
 ## Update dan rollback
 Rilis baru muncul sebagai image bertag semver (`0.2.0`, `0.2`, `0`, `latest`).
 ```bash
