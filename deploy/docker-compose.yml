@@ -1,19 +1,16 @@
-# Production stack: Caddy (automatic HTTPS) -> web (nginx + app) -> api (+ daily backups).
+# Production stack: Cloudflare Tunnel -> web (nginx + app) -> api (+ daily backups).
 # Usage: copy this folder to the server, `cp .env.example .env`, edit it, then `docker compose up -d`.
 name: catetin
 
 services:
-  caddy:
-    image: caddy:2-alpine
+  # Cloudflare Tunnel: dials out to Cloudflare, so this server opens no inbound ports at all.
+  # The public hostname (set in the Cloudflare dashboard) must point to http://web:80.
+  cloudflared:
+    image: cloudflare/cloudflared:${CLOUDFLARED_VERSION:-latest}
     restart: unless-stopped
-    ports: ["80:80", "443:443", "443:443/udp"]
+    command: tunnel --no-autoupdate run
     environment:
-      CATETIN_DOMAIN: ${CATETIN_DOMAIN:?set CATETIN_DOMAIN in .env}
-      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env}
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy-data:/data
-      - caddy-config:/config
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?set CLOUDFLARE_TUNNEL_TOKEN in .env}
     depends_on:
       web: { condition: service_healthy }
 
@@ -30,7 +27,7 @@ services:
       NODE_ENV: production
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env (openssl rand -hex 32)}
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
-      TRUST_PROXY: "true" # nginx and Caddy sit in front; needed for per-client login rate limits
+      TRUST_PROXY: "true" # nginx sits in front and sets the real client IP (from Cloudflare); needed for per-client login rate limits
       CORS_ORIGIN: ${CORS_ORIGIN:-}
       MARKET_PROVIDER: ${MARKET_PROVIDER:-yahoo}
       MARKET_FALLBACK: ${MARKET_FALLBACK:-none}
@@ -60,5 +57,3 @@ services:
 
 volumes:
   catetin-data:
-  caddy-data:
-  caddy-config:
