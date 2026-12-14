@@ -100,3 +100,8 @@ Dua pembayaran identik dari sumber yang sama (mis. dua kopi Rp25.000 dari aplika
 4. Scope yang diminta hanya `gmail.readonly` (baca saja). Google menggolongkannya scope terbatas: selama aplikasi OAuth berstatus "Testing", hanya akun yang kamu daftarkan sebagai test user yang bisa menyambung; untuk umum perlu verifikasi Google.
 
 Yang disimpan dari Gmail: refresh token (dienkripsi AES-256-GCM), serta per email pembayaran: nominal, merchant, waktu, referensi. Isi email tidak disimpan. Jika `GEMINI_API_KEY` diisi, teks email dikirim ke Gemini untuk dibaca; tanpa itu dipakai aturan bawaan (nominal "Rp" dengan arah jelas). Server mengecek Gmail tiap 15 menit untuk akun yang tersambung, atau kapan saja lewat **Cek sekarang**. Putuskan sambungan kapan saja: token dicabut di Google dan dihapus.
+
+
+## Deployment
+
+Paket siap pakai ada di [`deploy/`](deploy/): Docker Compose dengan HTTPS otomatis (Caddy), healthcheck, backup harian, dan panduan lengkap di [`deploy/DEPLOY.md`](deploy/DEPLOY.md) (pasang, update/rollback, backup/pemulihan, keamanan). Variabel `JWT_SECRET` wajib acak dan minimal 32 karakter di produksi; `TRUST_PROXY=true` dipakai bila API di belakang proxy.

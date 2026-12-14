@@ -11,7 +11,7 @@ const config: Config = {
   marketProvider: 'simulated', marketFallback: 'none', authRateLimit: 1000,
   geminiApiKey: null, geminiModel: 'x', receiptProvider: 'none',
   googleClientId: null, googleClientSecret: null, publicApiUrl: 'http://api.test', webUrl: 'http://web.test',
-  gmailProvider: 'simulated', gmailSyncMinutes: 0, encryptionKey: 'test',
+  gmailProvider: 'simulated', gmailSyncMinutes: 0, encryptionKey: 'test', trustProxy: false,
 };
 
 let container: Container;

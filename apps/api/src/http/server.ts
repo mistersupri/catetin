@@ -22,8 +22,8 @@ declare module 'fastify' {
   }
 }
 
-export function buildServer(c: Container, config: Pick<Config, 'corsOrigin' | 'authRateLimit' | 'webUrl'>): FastifyInstance {
-  const server = Fastify({ logger: false, bodyLimit: 100_000 });
+export function buildServer(c: Container, config: Pick<Config, 'corsOrigin' | 'authRateLimit' | 'webUrl'> & { trustProxy?: boolean }): FastifyInstance {
+  const server = Fastify({ logger: false, bodyLimit: 100_000, trustProxy: config.trustProxy ?? false });
   void server.register(cors, { origin: config.corsOrigin });
 
   server.setErrorHandler((err, _req, reply) => {
@@ -35,6 +35,13 @@ export function buildServer(c: Container, config: Pick<Config, 'corsOrigin' | 'a
     if (status && status < 500) return reply.code(status).send({ error: 'BAD_REQUEST', message: (err as Error).message });
     console.error(err);
     return reply.code(500).send({ error: 'INTERNAL', message: 'Terjadi kesalahan pada server' });
+  });
+
+  // API responses are per-user and never cacheable; no sniffing; no referrers.
+  server.addHook('onSend', async (req, reply) => {
+    reply.header('x-content-type-options', 'nosniff');
+    reply.header('referrer-policy', 'no-referrer');
+    if (req.url.startsWith('/api/')) reply.header('cache-control', 'no-store');
   });
 
   // Tiny in-memory limiter for credential endpoints (per IP, per minute).

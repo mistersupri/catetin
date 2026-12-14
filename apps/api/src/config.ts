@@ -20,11 +20,19 @@ export interface Config {
   gmailSyncMinutes: number;
   /** Key for encrypting stored OAuth tokens. Defaults to the JWT secret. */
   encryptionKey: string;
+  /** Trust X-Forwarded-For from the reverse proxy (needed for per-client rate limits behind nginx/Caddy). */
+  trustProxy: boolean;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const production = env.NODE_ENV === 'production';
-  if (production && !env.JWT_SECRET) throw new Error('JWT_SECRET is required in production');
+  if (production) {
+    const secret = env.JWT_SECRET ?? '';
+    if (!secret) throw new Error('JWT_SECRET is required in production');
+    if (secret.length < 32 || /^(change|secret|dev-only)/i.test(secret)) {
+      throw new Error('JWT_SECRET must be a random string of at least 32 characters (try: openssl rand -hex 32)');
+    }
+  }
   return {
     port: Number(env.PORT ?? 3001),
     host: env.HOST ?? '0.0.0.0',
@@ -41,6 +49,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     publicApiUrl: (env.PUBLIC_API_URL ?? `http://localhost:${env.PORT ?? 3001}`).replace(/\/+$/, ''),
     webUrl: (env.WEB_URL ?? '').replace(/\/+$/, ''),
     gmailProvider: env.GMAIL_PROVIDER === 'simulated' ? 'simulated' : env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET ? 'google' : 'none',
+    trustProxy: env.TRUST_PROXY === 'true',
     encryptionKey: env.ENCRYPTION_KEY || env.JWT_SECRET || 'dev-only-insecure-secret',
     gmailSyncMinutes: Number(env.GMAIL_SYNC_MINUTES ?? 15),
     receiptProvider: env.RECEIPT_PROVIDER === 'simulated' ? 'simulated' : env.GEMINI_API_KEY ? 'gemini' : 'none',

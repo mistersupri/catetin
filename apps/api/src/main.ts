@@ -16,6 +16,6 @@ for (const sig of ['SIGINT', 'SIGTERM'] as const) {
 }
 
 server.listen({ port: config.port, host: config.host }).then(
-  () => console.log(`catetin api listening on :${config.port} (market: ${config.marketProvider})`),
+  () => console.log(`catetin api listening on :${config.port} (market: ${config.marketProvider}, gmail: ${config.gmailProvider}, receipts: ${config.receiptProvider})`),
   (e) => { console.error(e); process.exit(1); },
 );

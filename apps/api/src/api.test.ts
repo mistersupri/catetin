@@ -8,7 +8,7 @@ const config: Config = {
   port: 0, host: '127.0.0.1', databaseFile: ':memory:', jwtSecret: 'test', corsOrigin: true,
   marketProvider: 'simulated', marketFallback: 'none', authRateLimit: 1000,
   geminiApiKey: null, geminiModel: 'x', receiptProvider: 'none',
-  googleClientId: null, googleClientSecret: null, publicApiUrl: 'http://localhost', webUrl: '', gmailProvider: 'none', gmailSyncMinutes: 0, encryptionKey: 'test',
+  googleClientId: null, googleClientSecret: null, publicApiUrl: 'http://localhost', webUrl: '', gmailProvider: 'none', gmailSyncMinutes: 0, encryptionKey: 'test', trustProxy: false,
 };
 
 let container: Container;
