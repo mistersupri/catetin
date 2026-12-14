@@ -1,34 +1,43 @@
 # Deployment Catetin
 
-Satu server (VPS) dengan Docker sudah cukup. Susunannya:
+Satu server dengan Docker sudah cukup, dan **tidak perlu membuka port apa pun**: akses dari internet lewat Cloudflare Tunnel.
 
 ```
-Internet ──443──> Caddy (HTTPS otomatis) ──> web (nginx: aplikasi + proxy /api) ──> api (Node + SQLite di volume)
-                                                                                    └─ backup (snapshot harian)
+Internet ──HTTPS──> Cloudflare ══tunnel══> cloudflared ──> web (nginx: aplikasi + proxy /api) ──> api (Node + SQLite di volume)
+                                                                                                 └─ backup (snapshot harian)
 ```
+
+`cloudflared` menghubungi Cloudflare dari dalam server (koneksi keluar), jadi tidak ada port masuk yang terbuka dan sertifikat HTTPS diurus Cloudflare. Hanya `cloudflared` yang bisa menjangkau `web`, dan hanya `web` yang bisa menjangkau `api` (jaringan internal Docker).
 
 Image diambil dari GitHub Container Registry yang dipublikasikan CI saat rilis: `ghcr.io/mistersupri/catetin-api` dan `-web`.
 
 ## Yang kamu butuhkan
-- Server Linux dengan Docker dan Docker Compose v2, port 80 dan 443 terbuka (RAM 512 MB cukup untuk pemakaian keluarga).
-- Sebuah domain, dengan DNS A/AAAA yang sudah mengarah ke server.
+- Server Linux dengan Docker dan Docker Compose v2 (RAM 512 MB cukup untuk pemakaian keluarga). Firewall boleh menutup semua port masuk.
+- Domain yang DNS-nya dikelola Cloudflare (akun gratis cukup).
 - Kalau image di GHCR bersifat privat: `docker login ghcr.io` dengan token yang punya izin `read:packages`.
+
+## Siapkan tunnel di Cloudflare (sekali)
+1. Buka **Zero Trust** (one.dash.cloudflare.com) > **Networks** > **Tunnels** > **Create a tunnel** > pilih **Cloudflared**, beri nama (mis. `catetin`).
+2. Pada langkah instalasi, **salin token** (string panjang setelah `--token`). Jangan jalankan perintah instalasinya; compose di sini yang menjalankan `cloudflared`.
+3. Tab **Public Hostname** > **Add**: isi domain/subdomain (mis. `catetin.contoh.id`), **Service type = HTTP**, **URL = `web:80`**. (`web` adalah nama layanan di jaringan Docker; ini bekerja karena `cloudflared` satu jaringan dengan `web`.)
+4. Di Cloudflare dashboard domain, aktifkan **SSL/TLS > Edge Certificates > Always Use HTTPS**. Opsional: aktifkan HSTS di sana juga.
 
 ## Pasang
 ```bash
 # di server
 mkdir catetin && cd catetin
-# salin isi folder deploy/ dari repo ini (docker-compose.yml, Caddyfile, .env.example)
+# salin isi folder deploy/ dari repo ini (docker-compose.yml, .env.example)
 cp .env.example .env
 ```
-Isi `.env`: minimal `CATETIN_DOMAIN`, `ACME_EMAIL`, dan `JWT_SECRET` (`openssl rand -hex 32`). Isi juga `ENCRYPTION_KEY` (nilai acak lain) kalau memakai Gmail, lalu simpan kedua rahasia itu di tempat aman: `JWT_SECRET` yang berubah membuat semua orang keluar, `ENCRYPTION_KEY` yang berubah membuat semua sambungan Gmail harus diulang.
+Isi `.env`: `CATETIN_DOMAIN` (hostname yang tadi kamu buat), `CLOUDFLARE_TUNNEL_TOKEN`, dan `JWT_SECRET` (`openssl rand -hex 32`). Isi juga `ENCRYPTION_KEY` (nilai acak lain) kalau memakai Gmail, lalu simpan kedua rahasia itu di tempat aman: `JWT_SECRET` yang berubah membuat semua orang keluar, `ENCRYPTION_KEY` yang berubah membuat semua sambungan Gmail harus diulang.
 
 ```bash
 docker compose up -d
 docker compose ps          # semua harus "healthy" / "running"
+docker compose logs cloudflared | tail   # cari "Registered tunnel connection"
 curl -fsS https://DOMAIN-KAMU/health
 ```
-Buka `https://DOMAIN-KAMU`, daftar, selesai. Sertifikat HTTPS diurus Caddy otomatis (butuh port 80 dan 443 dapat dijangkau dari internet).
+Buka `https://DOMAIN-KAMU`, daftar, selesai.
 
 ## Fitur opsional
 | Fitur | Yang diisi di `.env` |
@@ -74,17 +83,21 @@ VITE_API_URL=https://DOMAIN-KAMU pnpm --filter @catetin/web android:apk
 (di GitHub: set variabel repo `CATETIN_API_URL`, dipakai saat membangun APK rilis). APK rilis memakai kunci debug; untuk Play Store buat keystore rilis sendiri.
 
 ## Keamanan yang sudah diatur
-- API berjalan sebagai user biasa (bukan root), hanya Caddy yang membuka port ke luar.
+- Tidak ada port masuk yang terbuka di server; API berjalan sebagai user biasa (bukan root) dan hanya terjangkau dari `web`.
 - Server menolak start di produksi bila `JWT_SECRET` kosong, kurang dari 32 karakter, atau masih placeholder.
-- HTTPS + HSTS (Caddy); header keamanan, CSP, dan `no-store` untuk respons API (nginx dan API).
-- Batas percobaan masuk/daftar per alamat IP asli (`TRUST_PROXY` sudah aktif di compose ini karena ada proxy di depan).
+- HTTPS dan HSTS dari Cloudflare/nginx; header keamanan, CSP, dan `no-store` untuk respons API.
+- Batas percobaan masuk/daftar per alamat IP asli: nginx mengambil IP dari `CF-Connecting-IP` (diisi Cloudflare, tidak bisa dipalsukan klien) dan **menimpa** `X-Forwarded-For`, jadi header palsu dari klien tidak sampai ke API. Ini aman karena `web` tidak dipublikasikan ke jaringan luar; **jangan menambahkan `ports:` ke `web` atau `api`**, karena `CF-Connecting-IP` baru tepercaya kalau hanya `cloudflared` yang bisa menjangkau nginx.
 - Token Gmail disimpan terenkripsi (AES-256-GCM); isi email tidak disimpan.
+- Opsional: batasi siapa yang boleh membuka aplikasi dengan **Cloudflare Access** (Zero Trust > Access > Applications). Hati-hati: aplikasi Android dan callback Gmail (`/api/v1/gmail/callback`) harus tetap bisa dijangkau, jadi kalau Access dipasang, kecualikan path `/api/*` atau pakai service token.
+
+**Privasi**: karena Cloudflare memproksi lalu lintas, Cloudflare dapat melihat isi permintaan (termasuk data keuangan yang lewat) sebagai bagian dari cara kerja layanannya. Pertimbangkan itu sesuai kebutuhanmu.
 
 ## Pemantauan sederhana
 - `docker compose ps` menunjukkan status healthcheck; `docker compose logs -f api` untuk log.
-- Pantau `https://DOMAIN-KAMU/health` dengan layanan uptime apa pun (UptimeRobot, Healthchecks, dll).
+- Pantau `https://DOMAIN-KAMU/health` dengan layanan uptime apa pun (atau Cloudflare Health Checks) (UptimeRobot, Healthchecks, dll).
 - Perbarui host secara berkala (`apt upgrade`) dan tarik image terbaru untuk perbaikan keamanan.
 
 ## Batasan yang perlu kamu tahu
 - Database SQLite di satu server: cocok untuk keluarga dan kelompok kecil, bukan untuk skala besar atau lebih dari satu replika API.
 - Pengecekan Gmail berjalan di dalam proses API; jangan menjalankan lebih dari satu replika.
+- Cloudflare membatasi ukuran badan permintaan (100 MB di paket gratis) dan waktu tunggu (100 detik); keduanya jauh di atas kebutuhan Catetin (foto struk ~1 MB, baca struk maksimal ~60 detik).
