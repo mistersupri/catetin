@@ -6,7 +6,7 @@ test('pasar menampilkan harga emas dan saham', async ({ page }) => {
   await page.goto('/pasar');
   await expect(page.getByTestId('market-row').first()).toBeVisible();
   expect(await page.getByTestId('market-row').count()).toBeGreaterThan(3);
-  await expect(page.getByText('Emas dunia')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Emas dunia' })).toBeVisible();
   await expect(page.getByTestId('global-gold')).toContainText('/oz');
   // Antam is never faked: with no readable source the card says so
   await expect(page.getByTestId('antam-sell')).toContainText('Belum tersedia');

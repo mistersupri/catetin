@@ -152,6 +152,47 @@ describe('goals', () => {
   });
 });
 
+describe('reminders', () => {
+  it('lists reminders and dated debts together, repeats monthly bills, and is private to members', async () => {
+    const { token, personal } = await signup('Ani');
+    const base = `/api/v1/spaces/${personal}`;
+    const today = (await call('GET', `${base}/reminders`, token)).body.today as string;
+    const plus = (n: number) => new Date(Date.parse(`${today}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
+    const bill = (await call('POST', `${base}/reminders`, token, { kind: 'tagihan', title: 'Listrik', amount: 450_000, dueDate: plus(2), repeat: 'monthly' })).body.reminder;
+    await call('POST', `${base}/reminders`, token, { kind: 'lainnya', title: 'Pajak motor', dueDate: plus(30) });
+    await call('POST', `${base}/reminders`, token, { kind: 'tagihan', title: 'Internet', dueDate: plus(-1) });
+    await call('POST', `${base}/debts`, token, { kind: 'hutang', person: 'Budi', amount: 500_000, dueDate: plus(1) });
+    await call('POST', `${base}/debts`, token, { kind: 'piutang', person: 'Sari', amount: 100_000 }); // no date: not a reminder
+
+    const list = (await call('GET', `${base}/reminders`, token)).body;
+    expect(list.items.map((i: any) => [i.title, i.status])).toEqual([
+      ['Internet', 'overdue'], ['Bayar hutang ke Budi', 'soon'], ['Listrik', 'soon'], ['Pajak motor', 'later'],
+    ]);
+    expect(list.dueCount).toBe(3);
+
+    // a repeating bill moves to next month instead of closing
+    const done = (await call('POST', `${base}/reminders/${bill.id}/done`, token)).body.reminder;
+    expect(done.doneAt).toBeNull();
+    expect(done.dueDate > bill.dueDate).toBe(true);
+    // a one-off reminder closes
+    const internet = list.items.find((i: any) => i.title === 'Internet');
+    await call('POST', `${base}/reminders/${internet.id}/done`, token);
+    expect((await call('GET', `${base}/reminders`, token)).body.items.map((i: any) => i.title)).not.toContain('Internet');
+
+    // a paid debt drops out
+    const debt = list.items.find((i: any) => i.source === 'debt');
+    await call('POST', `${base}/debts/${debt.id}/pay`, token, { amount: 500_000 });
+    expect((await call('GET', `${base}/reminders`, token)).body.items.map((i: any) => i.title)).not.toContain('Bayar hutang ke Budi');
+
+    expect((await call('POST', `${base}/reminders`, token, { kind: 'tagihan', title: '  ', dueDate: plus(1) })).status).toBe(400);
+    expect((await call('POST', `${base}/reminders`, token, { kind: 'tagihan', title: 'x', dueDate: plus(1), remindDaysBefore: 99 })).status).toBe(400);
+    const other = await signup('Budi');
+    expect((await call('GET', `${base}/reminders`, other.token)).status).toBe(403);
+    expect((await call('DELETE', `${base}/reminders/${bill.id}`, token)).status).toBe(204);
+  });
+});
+
 describe('investments', () => {
   it('serves the instrument catalog and tracks bonds with a manual price', async () => {
     const { token, personal } = await signup('Ani');

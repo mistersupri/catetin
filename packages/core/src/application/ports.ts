@@ -1,5 +1,5 @@
 import type {
-  AntamPrice, AssetKind, GlobalGold, Budget, Capture, CaptureStatus, Category, Debt, GmailConnection, Goal, Holding, HoldingTrade, Member, MemberView, Quote, Space,
+  AntamPrice, AssetKind, GlobalGold, Reminder, Budget, Capture, CaptureStatus, Category, Debt, GmailConnection, Goal, Holding, HoldingTrade, Member, MemberView, Quote, Space,
   Transaction, TransactionType, User, Wallet,
 } from '../domain/entities.js';
 
@@ -69,6 +69,15 @@ export interface HoldingRepository {
   delete(id: string): Promise<void>;
   addTrade(t: HoldingTrade): Promise<void>;
   listTrades(holdingId: string): Promise<HoldingTrade[]>;
+}
+
+export interface ReminderRepository {
+  create(r: Reminder): Promise<void>;
+  findById(id: string): Promise<Reminder | null>;
+  /** Open (not done) reminders of a space. */
+  listOpen(spaceId: string): Promise<Reminder[]>;
+  update(r: Reminder): Promise<void>;
+  delete(id: string): Promise<void>;
 }
 
 export interface DebtRepository {
@@ -180,6 +189,7 @@ export interface Deps {
   goals: GoalRepository;
   holdings: HoldingRepository;
   debts: DebtRepository;
+  reminders: ReminderRepository;
   captures: CaptureRepository;
   gmailConnections: GmailConnectionRepository;
   hasher: PasswordHasher;

@@ -137,3 +137,28 @@ describe('duplicate detection', () => {
     expect(found?.id).toBe('first');
   });
 });
+
+import { daysBetween, nextDueDate, reminderStatus, todayWib } from './reminders.js';
+
+describe('reminders', () => {
+  it('computes the next due date, clamping to month end', () => {
+    expect(nextDueDate('2026-01-31', 'monthly')).toBe('2026-02-28');
+    expect(nextDueDate('2028-01-31', 'monthly')).toBe('2028-02-29');
+    expect(nextDueDate('2026-12-15', 'monthly')).toBe('2027-01-15');
+    expect(nextDueDate('2028-02-29', 'yearly')).toBe('2029-02-28');
+    expect(nextDueDate('2026-12-28', 'weekly')).toBe('2027-01-04');
+    expect(nextDueDate('2026-12-15', 'none')).toBe('2026-12-15');
+  });
+  it('counts days and classifies urgency', () => {
+    expect(daysBetween('2026-12-14', '2026-12-17')).toBe(3);
+    expect(daysBetween('2026-12-14', '2026-12-10')).toBe(-4);
+    expect(reminderStatus(-1, 3)).toBe('overdue');
+    expect(reminderStatus(0, 3)).toBe('today');
+    expect(reminderStatus(3, 3)).toBe('soon');
+    expect(reminderStatus(4, 3)).toBe('later');
+  });
+  it('uses the Indonesian calendar day for today', () => {
+    expect(todayWib(new Date('2026-12-14T20:00:00Z'))).toBe('2026-12-15'); // 03:00 WIB next day
+    expect(todayWib(new Date('2026-12-14T10:00:00Z'))).toBe('2026-12-14');
+  });
+});

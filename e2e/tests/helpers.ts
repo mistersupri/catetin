@@ -74,6 +74,7 @@ export async function asAndroid(page: Page, opts: { listenerEnabled: boolean }) 
         { id: 'c', app: 'com.shopee.id', title: 'Promo', text: 'Diskon sampai Rp50.000 untukmu', postedAt: now - 180_000 },
       ],
       calls: [] as string[],
+      scheduled: [] as Array<{ id: number; title: string; body: string }>,
     };
     (window as unknown as { __native: typeof state }).__native = state;
     // `androidBridge` makes Capacitor report the android platform; nativePromise/nativeCallback are what
@@ -84,6 +85,13 @@ export async function asAndroid(page: Page, opts: { listenerEnabled: boolean }) 
       nativePromise: async (plugin: string, method: string, options: { id?: string; url?: string }) => {
         state.calls.push(`${plugin}.${method}`);
         if (plugin === 'Browser' && method === 'open') { window.location.assign((options as { url?: string }).url ?? '/'); return {}; }
+        if (plugin === 'LocalNotifications') {
+          if (method === 'requestPermissions' || method === 'checkPermissions') return { display: 'granted' };
+          if (method === 'getPending') return { notifications: state.scheduled.map((n) => ({ id: n.id })) };
+          if (method === 'cancel') state.scheduled = [];
+          if (method === 'schedule') state.scheduled.push(...(options as unknown as { notifications: Array<{ id: number; title: string; body: string }> }).notifications);
+          return { notifications: [] };
+        }
         if (plugin !== 'NotificationCapture') return {};
         if (method === 'status') return { enabled: state.enabled };
         if (method === 'pending') return { items: state.items };
@@ -94,6 +102,7 @@ export async function asAndroid(page: Page, opts: { listenerEnabled: boolean }) 
       nativeCallback: () => 'listener-id',
       PluginHeaders: [
         { name: 'NotificationCapture', methods: ['status', 'openSettings', 'pending', 'dismiss'].map((name) => ({ name, rtype: 'promise' })) },
+        { name: 'LocalNotifications', methods: ['requestPermissions', 'checkPermissions', 'getPending', 'cancel', 'schedule'].map((name) => ({ name, rtype: 'promise' })) },
         { name: 'App', methods: [{ name: 'addListener' }, { name: 'exitApp', rtype: 'promise' }] },
         { name: 'Browser', methods: [{ name: 'open', rtype: 'promise' }] },
         { name: 'StatusBar', methods: ['setStyle', 'setBackgroundColor'].map((name) => ({ name, rtype: 'promise' })) },

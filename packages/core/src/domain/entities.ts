@@ -221,3 +221,38 @@ export interface GmailConnection {
   connectedAt: string;
   lastSyncAt: string | null;
 }
+
+export type ReminderKind = 'tagihan' | 'hutang' | 'piutang' | 'lainnya';
+export type ReminderRepeat = 'none' | 'weekly' | 'monthly' | 'yearly';
+/** A due-date reminder (bill, loan instalment, anything with a date). Debts with a due date are reminded automatically. */
+export interface Reminder {
+  id: string;
+  spaceId: string;
+  kind: ReminderKind;
+  title: string;
+  /** Optional amount in Rupiah. */
+  amount: number | null;
+  dueDate: string;
+  repeat: ReminderRepeat;
+  /** Starts counting as "soon" this many days before the due date. */
+  remindDaysBefore: number;
+  doneAt: string | null;
+  createdBy: string;
+  createdAt: string;
+}
+export type ReminderStatus = 'overdue' | 'today' | 'soon' | 'later';
+export interface ReminderItem {
+  /** `reminder:<id>` or `debt:<id>`. */
+  key: string;
+  source: 'reminder' | 'debt';
+  id: string;
+  kind: ReminderKind;
+  title: string;
+  amount: number | null;
+  dueDate: string;
+  /** Negative when overdue. */
+  daysLeft: number;
+  status: ReminderStatus;
+  repeat: ReminderRepeat;
+  remindDaysBefore: number;
+}

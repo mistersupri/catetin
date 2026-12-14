@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { ChevronRight, Flame, Inbox, Receipt, TrendingUp } from 'lucide-react';
+import { BellRing, ChevronRight, Flame, Inbox, Receipt, TrendingUp } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAddTransaction } from '../components/Layout';
 import { Button, Card, EmptyState, IconTile, Money, ProgressBar, Spinner, usePrivacy } from '../components/kit';
@@ -21,6 +21,7 @@ export function DashboardPage() {
   const month = currentMonth();
   const q = useQuery({ queryKey: ['dashboard', space.id, month], queryFn: () => api.dashboard(space.id, month, todayStr()) });
   const inbox = useQuery({ queryKey: ['capture-counts', space.id], queryFn: () => api.captureCounts(space.id) });
+  const reminders = useQuery({ queryKey: ['reminders', space.id], queryFn: () => api.reminders(space.id) });
   const add = useAddTransaction();
   const privacy = usePrivacy();
   if (q.isLoading || !q.data) return <Spinner />;
@@ -65,6 +66,18 @@ export function DashboardPage() {
           <ChevronRight size={18} className="shrink-0" aria-hidden />
         </Link>
       )}
+
+      {!!reminders.data?.dueCount && (() => {
+        const due = reminders.data.items.filter((i) => i.status !== 'later');
+        const first = due[0]!;
+        return (
+          <Link to="/pengingat" data-testid="reminder-card" className="flex items-center gap-3 rounded-2xl bg-warning/10 px-4 py-3 outline-none focus-visible:ring-3 focus-visible:ring-ring/40">
+            <BellRing size={20} className="shrink-0 text-warning" aria-hidden />
+            <span className="min-w-0 flex-1 text-sm"><span className="block font-semibold">{due.length === 1 ? first.title : `${due.length} pengingat jatuh tempo`}</span><span className="block truncate text-muted-foreground">{first.status === 'overdue' ? `Terlambat ${-first.daysLeft} hari` : first.status === 'today' ? 'Hari ini' : `${first.daysLeft} hari lagi`}{due.length > 1 ? ` · ${first.title}` : ''}</span></span>
+            <ChevronRight size={18} className="shrink-0 text-muted-foreground" aria-hidden />
+          </Link>
+        );
+      })()}
 
       <div className="grid grid-cols-2 gap-3">
         <Card><p className="text-xs font-semibold text-muted-foreground">Pemasukan bulan ini</p><p className="mt-1 text-lg font-extrabold"><Money value={d.income} tone="income" /></p></Card>

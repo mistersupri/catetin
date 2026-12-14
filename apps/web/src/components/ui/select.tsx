@@ -31,14 +31,14 @@ function Select({ children, value, onChange, className, placeholder, ...props }:
         data-slot="select-trigger"
         className={cn('flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-input bg-background px-3.5 text-left text-[15px] outline-none transition focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 disabled:cursor-not-allowed disabled:opacity-50 data-[state=open]:border-ring data-[state=open]:ring-3 data-[state=open]:ring-ring/25 data-[placeholder]:text-muted-foreground', className)}
       >
-        <span className="min-w-0 truncate"><SelectPrimitive.Value placeholder={placeholder} /></span>
+        <SelectPrimitive.Value placeholder={placeholder} className="block min-w-0 flex-1 truncate [&>span]:block [&>span]:truncate" />
         <SelectPrimitive.Icon asChild><ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden /></SelectPrimitive.Icon>
       </SelectPrimitive.Trigger>
       <SelectPrimitive.Portal>
         <SelectPrimitive.Content
           position="popper"
           sideOffset={6}
-          className="z-[70] max-h-[min(20rem,var(--radix-select-content-available-height))] w-[var(--radix-select-trigger-width)] min-w-40 overflow-hidden rounded-xl border border-border bg-background p-1 text-foreground data-[state=open]:animate-in data-[state=open]:fade-in-0"
+          className="z-[70] max-h-[min(20rem,var(--radix-select-content-available-height))] w-[var(--radix-select-trigger-width)] min-w-40 overflow-hidden rounded-xl border border-border bg-background p-1 text-foreground"
         >
           <SelectPrimitive.Viewport className="max-h-[inherit] overflow-y-auto">
             {items.map((o, i) => (

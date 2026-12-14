@@ -54,7 +54,7 @@ test('space keluarga: undang anggota, catat bersama, laporan per anggota, keluar
 
     // each records an expense in the shared space
     await budi.page.goto('/');
-    await expect(budi.page.getByLabel('Space aktif')).toHaveValue(/.+/);
+    await expect(budi.page.getByLabel('Space aktif')).toContainText(/.+/);
     await addTransaction(budi.page, { amount: '120000', category: 'Belanja', note: 'Belanja bulanan' });
     await addTransaction(ani.page, { amount: '80000', category: 'Tagihan', note: 'Listrik' });
 

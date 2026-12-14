@@ -1,5 +1,5 @@
 import type {
-  AntamPrice, AssetKind, BudgetStatus, Category, GlobalGold, Instrument, Debt, DebtKind, Goal, HoldingTrade, HoldingView, MemberView, Portfolio, PublicUser, Quote,
+  AntamPrice, AssetKind, ReminderItem, ReminderKind, ReminderRepeat, BudgetStatus, Category, GlobalGold, Instrument, Debt, DebtKind, Goal, HoldingTrade, HoldingView, MemberView, Portfolio, PublicUser, Quote,
   CaptureStatus, CaptureView, IngestResult, ScannedReceipt, Space, TransactionType, TransactionView, WalletType, WalletView,
 } from '@catetin/core';
 
@@ -83,6 +83,8 @@ export interface NewTransaction {
   /** Confirms an automatic capture (notification / Gmail) when saved. */
   captureId?: string;
 }
+export interface ReminderList { items: ReminderItem[]; dueCount: number; today: string }
+export interface NewReminder { kind: ReminderKind; title: string; amount?: number | null; dueDate: string; repeat: ReminderRepeat; remindDaysBefore: number }
 export interface GoldOverview { antam: AntamPrice | null; global: GlobalGold | null }
 export interface MarketOverview { gold: Quote | null; stocks: Array<Quote & { name: string }> }
 
@@ -148,6 +150,10 @@ export const api = {
   deleteHolding: (id: string, hid: string) => del(`${s(id)}/holdings/${hid}`),
 
   market: () => get<MarketOverview>('/market/overview'),
+  reminders: (id: string) => get<ReminderList>(`${s(id)}/reminders`),
+  createReminder: (id: string, b: NewReminder) => post<{ reminder: unknown }>(`${s(id)}/reminders`, b),
+  doneReminder: (id: string, rid: string) => post<{ reminder: unknown }>(`${s(id)}/reminders/${rid}/done`, {}),
+  deleteReminder: (id: string, rid: string) => del(`${s(id)}/reminders/${rid}`),
   gold: () => get<GoldOverview>('/market/gold'),
   instruments: (kind: AssetKind, q: string) => get<{ items: Instrument[] }>(`/market/instruments?kind=${kind}&q=${encodeURIComponent(q)}`),
   quote: (kind: 'gold' | 'stock', symbol: string) => get<{ quote: Quote | null }>(`/market/quote?kind=${kind}&symbol=${encodeURIComponent(symbol)}`),

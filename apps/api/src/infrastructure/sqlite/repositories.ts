@@ -1,6 +1,6 @@
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import type {
-  Capture, CaptureRepository, GmailConnection, GmailConnectionRepository, Budget, BudgetRepository, Category, Debt, DebtRepository, CategoryRepository, Deps, Goal, GoalRepository, Holding,
+  Capture, CaptureRepository, Reminder, ReminderRepository, GmailConnection, GmailConnectionRepository, Budget, BudgetRepository, Category, Debt, DebtRepository, CategoryRepository, Deps, Goal, GoalRepository, Holding,
   HoldingRepository, HoldingTrade, Member, MemberView, Space, SpaceRepository, Transaction,
   TransactionFilter, TransactionRepository, User, UserRepository, Wallet, WalletRepository,
 } from '@catetin/core';
@@ -74,7 +74,7 @@ const toGmail = (r: Row): GmailConnection => ({
 
 export function sqliteRepositories(db: DatabaseSync): Pick<
   Deps,
-  'users' | 'spaces' | 'wallets' | 'categories' | 'transactions' | 'budgets' | 'goals' | 'holdings' | 'debts' | 'captures' | 'gmailConnections'
+  'users' | 'spaces' | 'wallets' | 'categories' | 'transactions' | 'budgets' | 'goals' | 'holdings' | 'debts' | 'reminders' | 'captures' | 'gmailConnections'
 > {
   const users: UserRepository = {
     async create(u) {
@@ -314,6 +314,32 @@ export function sqliteRepositories(db: DatabaseSync): Pick<
     },
   };
 
+  const toReminder = (r: Row): Reminder => ({
+    id: r.id as string, spaceId: r.space_id as string, kind: r.kind as Reminder['kind'], title: r.title as string,
+    amount: (r.amount as number | null) ?? null, dueDate: r.due_date as string, repeat: r.repeat as Reminder['repeat'],
+    remindDaysBefore: r.remind_days_before as number, doneAt: (r.done_at as string | null) ?? null,
+    createdBy: r.created_by as string, createdAt: r.created_at as string,
+  });
+  const reminders: ReminderRepository = {
+    async create(x) {
+      run(db, 'INSERT INTO reminders (id,space_id,kind,title,amount,due_date,repeat,remind_days_before,done_at,created_by,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+        x.id, x.spaceId, x.kind, x.title, x.amount, x.dueDate, x.repeat, x.remindDaysBefore, x.doneAt, x.createdBy, x.createdAt);
+    },
+    async findById(id) {
+      const r = one(db, 'SELECT * FROM reminders WHERE id = ?', id);
+      return r && toReminder(r);
+    },
+    async listOpen(spaceId) {
+      return all(db, 'SELECT * FROM reminders WHERE space_id = ? AND done_at IS NULL ORDER BY due_date, rowid', spaceId).map(toReminder);
+    },
+    async update(x) {
+      run(db, 'UPDATE reminders SET due_date = ?, done_at = ? WHERE id = ?', x.dueDate, x.doneAt, x.id);
+    },
+    async delete(id) {
+      run(db, 'DELETE FROM reminders WHERE id = ?', id);
+    },
+  };
+
   const captures: CaptureRepository = {
     async insertIfNew(c) {
       const r = db.prepare(
@@ -361,5 +387,5 @@ export function sqliteRepositories(db: DatabaseSync): Pick<
     },
   };
 
-  return { users, spaces, wallets, categories, transactions, budgets, goals, holdings, debts, captures, gmailConnections };
+  return { users, spaces, wallets, categories, transactions, budgets, goals, holdings, debts, reminders, captures, gmailConnections };
 }

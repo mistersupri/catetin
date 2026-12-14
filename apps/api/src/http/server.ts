@@ -264,6 +264,24 @@ export function buildServer(c: Container, config: Pick<Config, 'corsOrigin' | 'a
       return reply.code(204).send();
     });
 
+    r.get('/api/v1/spaces/:sid/reminders', async (req) => app.reminders.list(req.userId, sid.parse(req.params).sid));
+    r.post('/api/v1/spaces/:sid/reminders', async (req, reply) => {
+      const body = z.object({
+        kind: z.enum(['tagihan', 'hutang', 'piutang', 'lainnya']), title: z.string(), amount: money.nullish(), dueDate: date,
+        repeat: z.enum(['none', 'weekly', 'monthly', 'yearly']).optional(), remindDaysBefore: z.number().int().optional(),
+      }).parse(req.body);
+      return reply.code(201).send({ reminder: await app.reminders.create(req.userId, sid.parse(req.params).sid, body) });
+    });
+    r.post('/api/v1/spaces/:sid/reminders/:id/done', async (req) => {
+      const p = sid.extend(id.shape).parse(req.params);
+      return { reminder: await app.reminders.complete(req.userId, p.sid, p.id) };
+    });
+    r.delete('/api/v1/spaces/:sid/reminders/:id', async (req, reply) => {
+      const p = sid.extend(id.shape).parse(req.params);
+      await app.reminders.remove(req.userId, p.sid, p.id);
+      return reply.code(204).send();
+    });
+
     r.get('/api/v1/spaces/:sid/portfolio', async (req) => app.portfolio.get(req.userId, sid.parse(req.params).sid));
     r.post('/api/v1/spaces/:sid/holdings', async (req, reply) => {
       const body = z.object({
