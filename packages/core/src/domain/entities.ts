@@ -74,8 +74,20 @@ export interface Budget {
   categoryId: string;
   /** Monthly limit, repeats every month. */
   amount: number;
+  /** What happens to the money left (or overspent) at the end of a month. */
+  rollover: BudgetRollover;
+  /** First month the limit applies (`YYYY-MM`); null for budgets made before this existed (always applies). */
+  startMonth: string | null;
+  /** Last month the limit applies; null means it repeats until removed. */
+  endMonth: string | null;
 }
+/** `none`: starts fresh each month. `carry`: unused money is added next month. `carry_net`: unused is added and overspending is deducted. */
+export type BudgetRollover = 'none' | 'carry' | 'carry_net';
 export interface BudgetStatus extends Budget {
+  /** Amount carried in from last month (negative when overspending is deducted). */
+  carried: number;
+  /** `amount + carried`: what can be spent this month. */
+  limit: number;
   categoryName: string;
   categoryIcon: string;
   spent: number;

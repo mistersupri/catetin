@@ -87,6 +87,11 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX idx_reminders_space_open ON reminders(space_id, done_at, due_date);
   `,
+  `
+  ALTER TABLE budgets ADD COLUMN rollover TEXT NOT NULL DEFAULT 'none';
+  ALTER TABLE budgets ADD COLUMN start_month TEXT;
+  ALTER TABLE budgets ADD COLUMN end_month TEXT;
+  `,
 ];
 
 /** Opens the database and applies pending migrations (tracked in `PRAGMA user_version`). */

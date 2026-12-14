@@ -1,5 +1,5 @@
 import type {
-  AntamPrice, AssetKind, ReminderItem, ReminderKind, ReminderRepeat, BudgetStatus, Category, GlobalGold, Instrument, Debt, DebtKind, Goal, HoldingTrade, HoldingView, MemberView, Portfolio, PublicUser, Quote,
+  AntamPrice, AssetKind, BudgetRollover, ReminderItem, ReminderKind, ReminderRepeat, BudgetStatus, Category, GlobalGold, Instrument, Debt, DebtKind, Goal, HoldingTrade, HoldingView, MemberView, Portfolio, PublicUser, Quote,
   CaptureStatus, CaptureView, IngestResult, ScannedReceipt, Space, TransactionType, TransactionView, WalletType, WalletView,
 } from '@catetin/core';
 
@@ -129,7 +129,8 @@ export const api = {
 
   budgets: (id: string, month: string) =>
     get<{ items: BudgetStatus[]; totalBudget: number; totalSpent: number; remaining: number }>(`${s(id)}/budgets?month=${month}`),
-  setBudget: (id: string, b: { categoryId: string; amount: number }) => put(`${s(id)}/budgets`, b),
+  setBudget: (id: string, b: { categoryId: string; amount: number; rollover?: BudgetRollover; startMonth?: string | null; endMonth?: string | null }) => put(`${s(id)}/budgets`, b),
+  budgetSuggest: (id: string, categoryId: string, month: string) => get<{ lastMonth: number; average: number; averageIncome: number }>(`${s(id)}/budgets/suggest?categoryId=${categoryId}&month=${month}`),
   deleteBudget: (id: string, bid: string) => del(`${s(id)}/budgets/${bid}`),
 
   goals: (id: string) => get<{ goals: Goal[] }>(`${s(id)}/goals`),

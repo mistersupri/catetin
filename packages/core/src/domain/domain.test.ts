@@ -3,7 +3,8 @@ import { applyBuy, applySell, summarizePortfolio, toHoldingView } from './portfo
 import { budgetStatus } from './budget.js';
 import { daysInMonth, monthRange } from './dates.js';
 import { assertPositiveInt, formatRupiah } from './money.js';
-import type { Category, Holding } from './entities.js';
+import type { Budget, Category, Holding } from './entities.js';
+import { budgetActive, carriedIn } from './budget.js';
 
 describe('portfolio math', () => {
   it('averages cost on buy', () => {
@@ -29,13 +30,37 @@ describe('portfolio math', () => {
 
 describe('budget status', () => {
   const cat: Category = { id: 'c', spaceId: 's', name: 'Makan', type: 'expense', icon: '🍜' };
-  const b = { id: 'b', spaceId: 's', categoryId: 'c', amount: 1000 };
+  const b: Budget = { id: 'b', spaceId: 's', categoryId: 'c', amount: 1000, rollover: 'none', startMonth: null, endMonth: null };
   it.each([
     [100, 'ok'],
     [800, 'warning'],
     [1001, 'over'],
   ])('spent %i is %s', (spent, level) => {
     expect(budgetStatus(b, cat, spent).level).toBe(level);
+  });
+});
+
+describe('budget rollover and period', () => {
+  const base: Budget = { id: 'b', spaceId: 's', categoryId: 'c', amount: 1000, rollover: 'carry', startMonth: '2026-10', endMonth: null };
+  const cat: Category = { id: 'c', spaceId: 's', name: 'Makan', type: 'expense', icon: 'utensils' };
+  it('carries only what was left, or also the overspend, from last month', () => {
+    expect(carriedIn(base, '2026-12', 400)).toBe(600);
+    expect(carriedIn(base, '2026-12', 1500)).toBe(0);
+    expect(carriedIn({ ...base, rollover: 'carry_net' }, '2026-12', 1500)).toBe(-500);
+    expect(carriedIn({ ...base, rollover: 'none' }, '2026-12', 400)).toBe(0);
+  });
+  it('does not carry from before the budget existed, across the year end, or outside its period', () => {
+    expect(carriedIn(base, '2026-10', 0)).toBe(0); // September had no budget
+    expect(carriedIn({ ...base, startMonth: '2025-12' }, '2026-01', 100)).toBe(900);
+    expect(carriedIn({ ...base, startMonth: '2026-10', endMonth: '2026-10' }, '2026-12', 0)).toBe(0);
+    expect(budgetActive({ startMonth: '2026-10', endMonth: '2026-11' }, '2026-12')).toBe(false);
+    expect(budgetActive({ startMonth: null, endMonth: null }, '2020-01')).toBe(true);
+  });
+  it('shows the carried amount in the limit and never lets the limit go below zero', () => {
+    const s = budgetStatus(base, cat, 300, 600);
+    expect([s.limit, s.remaining]).toEqual([1600, 1300]);
+    expect(budgetStatus(base, cat, 0, -5000).limit).toBe(0);
+    expect(budgetStatus(base, cat, 10, -5000).level).toBe('over');
   });
 });
 

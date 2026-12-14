@@ -218,8 +218,15 @@ export function buildServer(c: Container, config: Pick<Config, 'corsOrigin' | 'a
       const q = z.object({ month: month.default(currentMonth()) }).parse(req.query);
       return app.budgets.list(req.userId, sid.parse(req.params).sid, q.month);
     });
+    r.get('/api/v1/spaces/:sid/budgets/suggest', async (req) => {
+      const q = z.object({ categoryId: z.string(), month: month.default(currentMonth()) }).parse(req.query);
+      return app.budgets.suggest(req.userId, sid.parse(req.params).sid, q.categoryId, q.month);
+    });
     r.put('/api/v1/spaces/:sid/budgets', async (req) => {
-      const body = z.object({ categoryId: z.string(), amount: money }).parse(req.body);
+      const body = z.object({
+        categoryId: z.string(), amount: money, rollover: z.enum(['none', 'carry', 'carry_net']).optional(),
+        startMonth: month.nullish(), endMonth: month.nullish(),
+      }).parse(req.body);
       return { budget: await app.budgets.set(req.userId, sid.parse(req.params).sid, body) };
     });
     r.delete('/api/v1/spaces/:sid/budgets/:id', async (req, reply) => {

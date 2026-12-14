@@ -152,6 +152,44 @@ describe('goals', () => {
   });
 });
 
+describe('budget wizard options', () => {
+  it('carries leftovers, limits a budget to a period and suggests limits from history', async () => {
+    const { token, personal } = await signup('Ani');
+    const base = `/api/v1/spaces/${personal}`;
+    const wallet = (await call('GET', `${base}/wallets`, token)).body.wallets[0].id;
+    const cats = (await call('GET', `${base}/categories`, token)).body.categories as any[];
+    const food = cats.find((c) => c.type === 'expense');
+    const spend = (date: string, amount: number) => call('POST', `${base}/transactions`, token, { type: 'expense', amount, walletId: wallet, categoryId: food.id, date });
+    await spend('2026-09-10', 100_000); await spend('2026-10-10', 400_000); await spend('2026-11-10', 700_000); await spend('2026-12-05', 300_000);
+    await call('POST', `${base}/transactions`, token, { type: 'income', amount: 6_000_000, walletId: wallet, date: '2026-11-01', categoryId: cats.find((c) => c.type === 'income').id });
+
+    const s = (await call('GET', `${base}/budgets/suggest?categoryId=${food.id}&month=2026-12`, token)).body;
+    expect(s).toEqual({ lastMonth: 700_000, average: 400_000, averageIncome: 2_000_000 });
+
+    // carry: November left 300.000 of 1.000.000 -> December limit 1.300.000
+    await call('PUT', `${base}/budgets`, token, { categoryId: food.id, amount: 1_000_000, rollover: 'carry', startMonth: '2026-10' });
+    let b = (await call('GET', `${base}/budgets?month=2026-12`, token)).body;
+    expect(b.items[0]).toMatchObject({ amount: 1_000_000, carried: 300_000, limit: 1_300_000, spent: 300_000, remaining: 1_000_000 });
+    expect(b.totalBudget).toBe(1_300_000);
+    // October is the first month: nothing carried in, but it is active
+    expect((await call('GET', `${base}/budgets?month=2026-10`, token)).body.items[0]).toMatchObject({ carried: 0, limit: 1_000_000 });
+    // September is before the start: no budget
+    expect((await call('GET', `${base}/budgets?month=2026-09`, token)).body.items).toHaveLength(0);
+
+    // overspend deducted when carry_net: 800.000 limit, November spent 700.000 -> carry +100.000; with 500.000 limit -> -200.000
+    await call('PUT', `${base}/budgets`, token, { categoryId: food.id, amount: 500_000, rollover: 'carry_net', startMonth: '2026-10' });
+    b = (await call('GET', `${base}/budgets?month=2026-12`, token)).body;
+    expect(b.items[0]).toMatchObject({ carried: -200_000, limit: 300_000, remaining: 0 });
+
+    // period: only until November
+    await call('PUT', `${base}/budgets`, token, { categoryId: food.id, amount: 500_000, startMonth: '2026-10', endMonth: '2026-11' });
+    expect((await call('GET', `${base}/budgets?month=2026-12`, token)).body.items).toHaveLength(0);
+    expect((await call('GET', `${base}/budgets?month=2026-11`, token)).body.items).toHaveLength(1);
+    expect((await call('PUT', `${base}/budgets`, token, { categoryId: food.id, amount: 1, startMonth: '2026-11', endMonth: '2026-10' })).status).toBe(400);
+    expect((await call('PUT', `${base}/budgets`, token, { categoryId: food.id, amount: 1, rollover: 'bogus' })).status).toBe(400);
+  });
+});
+
 describe('reminders', () => {
   it('lists reminders and dated debts together, repeats monthly bills, and is private to members', async () => {
     const { token, personal } = await signup('Ani');

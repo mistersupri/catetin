@@ -35,6 +35,7 @@ const toTx = (r: Row): Transaction => ({
 });
 const toBudget = (r: Row): Budget => ({
   id: r.id as string, spaceId: r.space_id as string, categoryId: r.category_id as string, amount: r.amount as number,
+  rollover: (r.rollover as Budget['rollover']) ?? 'none', startMonth: (r.start_month as string | null) ?? null, endMonth: (r.end_month as string | null) ?? null,
 });
 const toGoal = (r: Row): Goal => ({
   id: r.id as string, spaceId: r.space_id as string, name: r.name as string, icon: r.icon as string,
@@ -216,9 +217,10 @@ export function sqliteRepositories(db: DatabaseSync): Pick<
   const budgets: BudgetRepository = {
     async upsert(b) {
       run(db,
-        `INSERT INTO budgets (id,space_id,category_id,amount) VALUES (?,?,?,?)
-         ON CONFLICT(space_id, category_id) DO UPDATE SET amount = excluded.amount`,
-        b.id, b.spaceId, b.categoryId, b.amount);
+        `INSERT INTO budgets (id,space_id,category_id,amount,rollover,start_month,end_month) VALUES (?,?,?,?,?,?,?)
+         ON CONFLICT(space_id, category_id) DO UPDATE SET amount = excluded.amount, rollover = excluded.rollover,
+           start_month = excluded.start_month, end_month = excluded.end_month`,
+        b.id, b.spaceId, b.categoryId, b.amount, b.rollover, b.startMonth, b.endMonth);
       return toBudget(one(db, 'SELECT * FROM budgets WHERE space_id = ? AND category_id = ?', b.spaceId, b.categoryId)!);
     },
     async findById(id) {
