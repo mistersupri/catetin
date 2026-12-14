@@ -13,6 +13,15 @@ services:
     depends_on:
       api: { condition: service_healthy }
 
+  # One-shot, runs as root: makes /data writable by the unprivileged `node` user the API runs as. Needed for volumes
+  # created earlier (owned by root) and for bind mounts; harmless otherwise.
+  init:
+    image: ghcr.io/${CATETIN_REPO:-mistersupri/catetin}-api:${CATETIN_VERSION:-latest}
+    user: "0:0"
+    entrypoint: ["chown", "-R", "node:node", "/data"]
+    restart: "no"
+    volumes: [catetin-data:/data]
+
   api:
     image: ghcr.io/${CATETIN_REPO:-mistersupri/catetin}-api:${CATETIN_VERSION:-latest}
     restart: unless-stopped
@@ -33,6 +42,8 @@ services:
       GMAIL_SYNC_MINUTES: ${GMAIL_SYNC_MINUTES:-15}
     volumes: [catetin-data:/data]
     stop_grace_period: 20s
+    depends_on:
+      init: { condition: service_completed_successfully }
 
   # Consistent snapshot of the database once a day into /data/backups, keeping BACKUP_KEEP of them.
   # Copy them off this server too (see DEPLOY.md): a backup on the same disk is not a backup.
@@ -46,6 +57,7 @@ services:
       BACKUP_KEEP: ${BACKUP_KEEP:-14}
     volumes: [catetin-data:/data]
     depends_on:
+      init: { condition: service_completed_successfully }
       api: { condition: service_healthy }
 
 volumes:
