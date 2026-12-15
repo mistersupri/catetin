@@ -63,12 +63,12 @@ export async function addTransaction(
  * and plugin calls go through `androidBridge.postMessage`. Here the native side is faked in JS, so this
  * covers the web half of the Android features (the Java half is compiled by the CI APK build).
  */
-export async function asAndroid(page: Page, opts: { listenerEnabled: boolean }) {
+export async function asAndroid(page: Page, opts: { listenerEnabled: boolean; items?: Array<{ id: string; app: string; title: string; text: string; postedAt: number }> }) {
   await page.addInitScript((o) => {
     const now = Date.now();
     const state = {
       enabled: o.listenerEnabled,
-      items: [
+      items: o.items ?? [
         { id: 'a', app: 'com.gojek.gopay', title: 'GoPay', text: 'Pembayaran GoFood Rp45.000 berhasil', postedAt: now - 60_000 },
         { id: 'b', app: 'com.bca', title: 'BCA mobile', text: 'Transfer masuk Rp 1.250.000,00 dari BUDI', postedAt: now - 120_000 },
         { id: 'c', app: 'com.shopee.id', title: 'Promo', text: 'Diskon sampai Rp50.000 untukmu', postedAt: now - 180_000 },
@@ -93,7 +93,7 @@ export async function asAndroid(page: Page, opts: { listenerEnabled: boolean }) 
           return { notifications: [] };
         }
         if (plugin !== 'NotificationCapture') return {};
-        if (method === 'status') return { enabled: state.enabled };
+        if (method === 'status') return { enabled: state.enabled, lastSeenAt: state.items.length ? Date.now() : 0, lastCapturedAt: state.items.length ? Date.now() : 0 };
         if (method === 'pending') return { items: state.items };
         if (method === 'dismiss') state.items = state.items.filter((i) => i.id !== options.id);
         if (method === 'openSettings') state.enabled = true;

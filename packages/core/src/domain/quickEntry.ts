@@ -84,9 +84,9 @@ export function streakDays(dates: Iterable<string>, today: string): number {
   return n;
 }
 
-const NOTIF_AMOUNT = /rp\.?\s*(\d{1,3}(?:[.,]\d{3})+|\d+)(?:[.,]\d{1,2})?(?![\d])/gi;
-const NOTIF_INCOME = /\b(diterima|menerima|transfer masuk|dana masuk|saldo masuk|uang masuk|top ?up berhasil|cashback|refund|pengembalian dana)\b/i;
-const NOTIF_EXPENSE = /\b(pembayaran|membayar|dibayar|bayar|pembelian|belanja|transfer keluar|transfer ke|kirim|dikirim|debit|penarikan|tarik tunai|transaksi (?:berhasil|di)|purchase)\b/i;
+const NOTIF_AMOUNT = /(?:rp|idr)\.?\s*(\d{1,3}(?:[.,]\d{3})+|\d+)(?:[.,]\d{1,2})?(?![\d])/gi;
+const NOTIF_INCOME = /\b(diterima|menerima|transfer masuk|dana masuk|saldo masuk|uang masuk|top ?up berhasil|topup berhasil|cashback|refund|pengembalian dana)\b/i;
+const NOTIF_EXPENSE = /\b(pembayaran|membayar|dibayar|bayar|pembelian|belanja|transfer keluar|transfer ke|kirim|dikirim|debit|penarikan|tarik tunai|transaksi (?:berhasil|di)|transfer berhasil|top ?up|topup|tagihan|qris|purchase|payment|berhasil)\b/i;
 
 /**
  * Reads a bank / e-wallet push notification into a draft entry. Returns null unless both an
@@ -96,8 +96,11 @@ export function parseNotification(title: string, body: string, categories: Categ
   const text = `${title}. ${body}`.replace(/\s+/g, ' ').trim();
   let amount = 0;
   for (const m of text.matchAll(NOTIF_AMOUNT)) {
+    // "Saldo Rp 5.000.000" is the balance after the payment, not the payment itself.
+    const before = text.slice(Math.max(0, (m.index ?? 0) - 24), m.index ?? 0).toLowerCase();
+    if (/(saldo|sisa|balance)[^.]{0,20}$/.test(before)) continue;
     const v = Number(m[1]!.replace(/[.,]/g, ''));
-    if (Number.isFinite(v) && v > amount) amount = v; // balance lines are usually smaller or labelled; take the largest
+    if (Number.isFinite(v) && v > amount) amount = v;
   }
   if (amount <= 0) return null;
   const income = NOTIF_INCOME.test(text);

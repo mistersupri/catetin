@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChartColumn, ChartPie, HandCoins, House, Inbox, LineChart, Plus, ReceiptText, Target, TrendingUp, UserRound, Users, Wallet } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { createContext, useContext, useEffect, useState } from 'react';
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import type { QuickEntry } from '@catetin/core';
 import { AddTransactionSheet } from '../features/transactions/AddTransactionSheet';
 import { CaptureChooser, OfflineNotice, type CaptureMode } from '../features/transactions/CaptureChooser';
@@ -51,6 +51,7 @@ export function Layout() {
   const [step, setStep] = useState<Step>(null);
   const [prefill, setPrefill] = useState<QuickEntry | null>(null);
   const nav = useNavigate();
+  const loc = useLocation();
   const qc = useQueryClient();
   const { online, pending } = useConnectivity();
   const close = () => { setStep(null); setPrefill(null); };
@@ -85,7 +86,7 @@ export function Layout() {
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-transparent bg-background px-5 py-3 md:px-8">
+          <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-transparent bg-background px-5 pb-3 pt-safe md:px-8 md:pt-3">
             <Link to="/" className="md:hidden"><Wordmark /></Link>
             <span className="hidden md:block" />
             <div className="w-44">
@@ -97,7 +98,7 @@ export function Layout() {
           <main className="flex-1 px-5 pb-28 pt-2 md:px-8 md:pb-10">
             <div className="mx-auto max-w-3xl">
               <div className="mb-3 empty:hidden"><OfflineNotice compact /></div>
-              <Outlet />
+              <div key={loc.pathname} className="page-enter"><Outlet /></div>
             </div>
           </main>
         </div>

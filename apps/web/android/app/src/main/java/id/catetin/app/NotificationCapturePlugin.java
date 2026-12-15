@@ -1,6 +1,8 @@
 package id.catetin.app;
 
+import android.content.ComponentName;
 import android.content.Intent;
+import android.service.notification.NotificationListenerService;
 import android.provider.Settings;
 import androidx.core.app.NotificationManagerCompat;
 import com.getcapacitor.JSArray;
@@ -18,8 +20,18 @@ public class NotificationCapturePlugin extends Plugin {
         boolean enabled = NotificationManagerCompat
             .getEnabledListenerPackages(getContext())
             .contains(getContext().getPackageName());
+        if (enabled) {
+            // Right after the permission is granted the system may not have bound the service yet.
+            try {
+                NotificationListenerService.requestRebind(new ComponentName(getContext(), CatetinNotificationListener.class));
+            } catch (RuntimeException ignored) {
+                // best effort
+            }
+        }
         JSObject ret = new JSObject();
         ret.put("enabled", enabled);
+        ret.put("lastSeenAt", NotificationStore.lastSeen(getContext()));
+        ret.put("lastCapturedAt", NotificationStore.lastCaptured(getContext()));
         call.resolve(ret);
     }
 

@@ -23,6 +23,7 @@ export default defineConfig({
     trace: 'off',
     locale: 'id-ID',
     timezoneId: 'Asia/Jakarta',
+    reducedMotion: 'reduce', // screenshots and clicks never catch an animation mid-way
     ...devices['Pixel 7'],
     deviceScaleFactor: 2,
   },

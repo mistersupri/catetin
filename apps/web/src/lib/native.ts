@@ -6,6 +6,7 @@ import { isNative } from './platform';
 export function initNative() {
   if (!isNative) return;
   void StatusBar.setStyle({ style: Style.Light }).catch(() => {});
+  // Android 15+ draws edge to edge (the header paints behind a transparent bar); older Androids need the colour.
   void StatusBar.setBackgroundColor({ color: '#ffffff' }).catch(() => {});
 
   void App.addListener('backButton', ({ canGoBack }) => {

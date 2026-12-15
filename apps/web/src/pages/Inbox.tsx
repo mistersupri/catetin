@@ -115,10 +115,19 @@ function NotificationCard() {
         </div>
         {on && <Badge>Aktif</Badge>}
       </div>
+      {on && (
+        <p className="text-xs text-muted-foreground" data-testid="notif-diagnostic">
+          {status.data?.lastSeenAt ? `Terakhir menerima notifikasi: ${timeLabel(new Date(status.data.lastSeenAt).toISOString())}.` : 'Belum ada notifikasi yang masuk sejak diizinkan.'}
+          {' '}{status.data?.lastCapturedAt ? `Pembayaran terakhir terbaca: ${timeLabel(new Date(status.data.lastCapturedAt).toISOString())}.` : 'Belum ada pembayaran yang terbaca. Pembayaran lama tidak ikut terbaca.'}
+        </p>
+      )}
       {isNative && status.data && !on && (
         <>
           <p className="text-sm text-muted-foreground">
-            Catetin membaca notifikasi pembayaran dari aplikasi bank dan e-wallet (GoPay, DANA, OVO, BCA, BRImo, dan lainnya). Notifikasi yang bukan pembayaran dihapus tanpa dikirim. Dari notifikasi pembayaran, hanya nominal, nama, waktu, dan nomor referensi yang dikirim ke server; teks aslinya dihapus dari HP.
+            Catetin membaca notifikasi yang memuat nominal Rupiah dari aplikasi bank dan e-wallet (GoPay, DANA, OVO, BCA, BRImo, dan lainnya). Aplikasi chat dan email diabaikan. Notifikasi yang bukan pembayaran dihapus tanpa dikirim. Dari notifikasi pembayaran, hanya nominal, nama, waktu, dan nomor referensi yang dikirim ke server; teks aslinya dihapus dari HP.
+          </p>
+          <p className="text-xs text-muted-foreground">
+            Bila setelah mengizinkan Catetin tidak bisa dicentang di pengaturan, buka Info aplikasi Catetin, ketuk menu titik tiga, lalu pilih "Izinkan pengaturan terbatas".
           </p>
           <Button className="w-full" onClick={() => void NotificationCapture.openSettings()}><BellRing size={18} aria-hidden /> Izinkan akses notifikasi</Button>
         </>
