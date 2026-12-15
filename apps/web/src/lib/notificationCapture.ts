@@ -3,7 +3,7 @@ import { registerPlugin } from '@capacitor/core';
 export interface CapturedNotification { id: string; app: string; title: string; text: string; postedAt: number }
 
 interface Plugin {
-  status(): Promise<{ enabled: boolean }>;
+  status(): Promise<{ enabled: boolean; lastSeenAt?: number; lastCapturedAt?: number }>;
   openSettings(): Promise<void>;
   pending(): Promise<{ items: CapturedNotification[] }>;
   dismiss(o: { id: string }): Promise<void>;

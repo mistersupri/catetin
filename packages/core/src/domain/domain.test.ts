@@ -118,6 +118,9 @@ describe('notification parser', () => {
     expect(parseNotification('Promo', 'Diskon sampai Rp50.000 untukmu', cats)).toBeNull();
     expect(parseNotification('Bank', 'Transfer masuk dan pembayaran Rp10.000', cats)).toBeNull();
     expect(parseNotification('Bank', 'Pembayaran berhasil', cats)).toBeNull();
+    // the balance line is not the payment
+    expect(parseNotification('Livin', 'Pembayaran QRIS Rp 25.000 berhasil. Saldo Rp 5.000.000', cats)).toMatchObject({ type: 'expense', amount: 25000 });
+    expect(parseNotification('Jenius', 'Transfer berhasil. IDR 150.000 ke Andi', cats)).toMatchObject({ type: 'expense', amount: 150000 });
   });
 });
 

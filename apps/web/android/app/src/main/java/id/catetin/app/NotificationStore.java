@@ -19,18 +19,36 @@ final class NotificationStore {
     private static final long MAX_AGE_MS = 7L * 24 * 60 * 60 * 1000;
     private static final int MAX_ITEMS = 50;
 
-    /** Best-effort list of banking / e-wallet apps. Anything else is ignored and never stored. */
+    /** Banking / e-wallet apps we know about. Their notifications are kept whenever they mention a Rupiah amount. */
     static final Set<String> WATCHED = new HashSet<>(Arrays.asList(
-        "com.gojek.app", "com.gojek.gopay", "id.dana", "ovo.id", "com.shopee.id", "com.grabtaxi.passenger",
-        "com.bca", "com.bca.mybca.omni.android", "id.co.bri.brimo", "id.bmri.livin", "src.com.bni",
-        "com.jago.digitalBanking", "com.telkom.mwallet", "com.bcadigital.blu", "com.tokopedia.tkpd"
+        "com.gojek.app", "com.gojek.gopay", "id.dana", "ovo.id", "com.shopee.id", "com.grabtaxi.passenger", "com.tokopedia.tkpd",
+        "com.bca", "com.bca.mybca.omni.android", "id.co.bri.brimo", "id.bmri.livin", "src.com.bni", "com.bni.wondr",
+        "com.jago.digitalBanking", "com.telkom.mwallet", "com.bcadigital.blu", "com.btpn.dc", "id.co.seabank.android",
+        "com.bnc.finance", "id.co.cimbniaga.mobile.android", "com.bsm.activity2", "net.myinfosys.PermataMobileX",
+        "com.maybank.mobile.id", "id.co.danamon.mobile", "com.ocbc.mobile", "com.alloapp.yump", "id.co.bankmega.mbanking",
+        "com.linkaja.app", "com.flip.app", "com.mandiri.livin", "co.id.bankmandiri.livin", "com.bankbjb.mobile"
     ));
+
+    /** Apps whose messages mention money all the time but are never a payment record. */
+    static final Set<String> IGNORED = new HashSet<>(Arrays.asList(
+        "com.whatsapp", "com.whatsapp.w4b", "org.telegram.messenger", "com.google.android.gm", "com.android.chrome",
+        "com.facebook.orca", "com.instagram.android", "com.twitter.android", "com.google.android.apps.messaging",
+        "com.android.systemui", "android", "id.catetin.app"
+    ));
+
+    private static final String SEEN = "seen_at";
+    private static final String CAPTURED = "captured_at";
 
     private NotificationStore() {}
 
     private static SharedPreferences prefs(Context c) {
         return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
+
+    /** Remember when the listener last saw any notification (time only, no content). Proves it is bound. */
+    static void markSeen(Context c) { prefs(c).edit().putLong(SEEN, System.currentTimeMillis()).apply(); }
+    static long lastSeen(Context c) { return prefs(c).getLong(SEEN, 0); }
+    static long lastCaptured(Context c) { return prefs(c).getLong(CAPTURED, 0); }
 
     static synchronized void add(Context c, String id, String app, String title, String text, long postedAt) {
         try {
@@ -46,6 +64,7 @@ final class NotificationStore {
             o.put("postedAt", postedAt);
             current.put(o);
             save(c, trim(current));
+            prefs(c).edit().putLong(CAPTURED, System.currentTimeMillis()).apply();
         } catch (JSONException ignored) {
             // a malformed entry is simply dropped
         }

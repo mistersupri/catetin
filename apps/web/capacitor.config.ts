@@ -8,6 +8,7 @@ const config: CapacitorConfig = {
   android: { allowMixedContent: false },
   plugins: {
     SplashScreen: { launchShowDuration: 0, backgroundColor: '#ffffff' },
+    SystemBars: { insetsHandling: 'css', style: 'LIGHT', initialViewportFitValueHint: 'cover' },
     StatusBar: { style: 'LIGHT', backgroundColor: '#ffffff', overlaysWebView: false },
   },
 };
