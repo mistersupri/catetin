@@ -1,6 +1,13 @@
 package id.catetin.app;
 
 import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.os.Build;
+import androidx.core.app.NotificationCompat;
 import android.os.Bundle;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
@@ -9,6 +16,7 @@ import java.util.regex.Pattern;
 
 /** Collects payment notifications. Nothing leaves the device from here. */
 public class CatetinNotificationListener extends NotificationListenerService {
+    private static final String CHANNEL = "capture_alerts";
     private static final Pattern AMOUNT = Pattern.compile("(rp\\.?\\s*\\d|idr\\s*\\d)", Pattern.CASE_INSENSITIVE);
     /** Needed for apps we do not know: an amount alone could be a promo. */
     private static final Pattern PAYMENT = Pattern.compile(
@@ -47,7 +55,36 @@ public class CatetinNotificationListener extends NotificationListenerService {
         if (!NotificationStore.WATCHED.contains(pkg) && !PAYMENT.matcher(all).find()) return;
 
         String id = pkg + ":" + sbn.getId() + ":" + sbn.getPostTime();
-        NotificationStore.add(this, id, pkg, title, body.toString(), sbn.getPostTime());
+        boolean isNew = NotificationStore.add(this, id, pkg, title, body.toString(), sbn.getPostTime());
+        if (isNew && NotificationStore.alertsEnabled(this)) alert(pkg);
+    }
+
+    /** Tell the user a payment was noticed, even when the app is closed. The text stays generic: the amount is read in the app. */
+    private void alert(String pkg) {
+        try {
+            NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            if (nm == null) return;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                nm.createNotificationChannel(new NotificationChannel(CHANNEL, "Pesan masuk", NotificationManager.IMPORTANCE_DEFAULT));
+            }
+            String app = pkg;
+            try {
+                app = getPackageManager().getApplicationLabel(getPackageManager().getApplicationInfo(pkg, 0)).toString();
+            } catch (PackageManager.NameNotFoundException ignored) {
+                // keep the package name
+            }
+            Intent open = getPackageManager().getLaunchIntentForPackage(getPackageName());
+            PendingIntent tap = open == null ? null : PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            NotificationCompat.Builder b = new NotificationCompat.Builder(this, CHANNEL)
+                .setSmallIcon(R.drawable.ic_stat_catetin)
+                .setContentTitle("Pembayaran terdeteksi")
+                .setContentText("Dari " + app + ". Ketuk untuk memeriksa di Kotak masuk.")
+                .setAutoCancel(true)
+                .setContentIntent(tap);
+            nm.notify((int) (System.currentTimeMillis() & 0x7fffffff), b.build());
+        } catch (RuntimeException ignored) {
+            // a missing notification permission must never break capturing
+        }
     }
 
     private static String str(CharSequence c) {

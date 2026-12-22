@@ -323,6 +323,35 @@ describe('reminders', () => {
   });
 });
 
+describe('debt editing', () => {
+  it('changes person, amount, deadline and reminder lead, keeps what was paid, and refuses nonsense', async () => {
+    const { token, personal } = await signup('Ani');
+    const base = `/api/v1/spaces/${personal}`;
+    const today = (await call('GET', `${base}/reminders`, token)).body.today as string;
+    const plus = (n: number) => new Date(Date.parse(`${today}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+    const debt = (await call('POST', `${base}/debts`, token, { kind: 'hutang', person: 'Budi', amount: 500_000, dueDate: plus(10) })).body.debt;
+    expect(debt.remindDaysBefore).toBe(3);
+    // 10 days away with a 3-day lead: still "later"
+    expect((await call('GET', `${base}/reminders`, token)).body.items[0].status).toBe('later');
+    await call('POST', `${base}/debts/${debt.id}/pay`, token, { amount: 200_000 });
+
+    const e = await call('PUT', `${base}/debts/${debt.id}`, token, { person: 'Pak Budi', amount: 600_000, dueDate: plus(5), remindDaysBefore: 7, note: 'motor' });
+    expect(e.status).toBe(200);
+    expect(e.body.debt).toMatchObject({ person: 'Pak Budi', amount: 600_000, paidAmount: 200_000, dueDate: plus(5), remindDaysBefore: 7, note: 'motor' });
+    // now inside the 7-day lead
+    expect((await call('GET', `${base}/reminders`, token)).body.items[0]).toMatchObject({ title: 'Bayar hutang ke Pak Budi', status: 'soon', amount: 400_000 });
+
+    expect((await call('PUT', `${base}/debts/${debt.id}`, token, { amount: 100_000 })).status).toBe(409); // below what was paid
+    expect((await call('PUT', `${base}/debts/${debt.id}`, token, { person: '  ' })).status).toBe(400);
+    expect((await call('PUT', `${base}/debts/${debt.id}`, token, { remindDaysBefore: 99 })).status).toBe(400);
+    // removing the deadline drops it from reminders
+    await call('PUT', `${base}/debts/${debt.id}`, token, { dueDate: null });
+    expect((await call('GET', `${base}/reminders`, token)).body.items).toEqual([]);
+    const other = await signup('Citra');
+    expect((await call('PUT', `${base}/debts/${debt.id}`, other.token, { person: 'x' })).status).toBe(403);
+  });
+});
+
 describe('investments', () => {
   it('serves the instrument catalog and tracks bonds with a manual price', async () => {
     const { token, personal } = await signup('Ani');

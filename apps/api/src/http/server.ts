@@ -281,8 +281,17 @@ export function buildServer(c: Container, config: Pick<Config, 'corsOrigin' | 'a
     r.post('/api/v1/spaces/:sid/debts', async (req, reply) => {
       const body = z.object({
         kind: z.enum(['hutang', 'piutang']), person: z.string(), amount: money, dueDate: date.nullish(), note: z.string().optional(),
+        remindDaysBefore: z.number().int().min(0).max(30).optional(),
       }).parse(req.body);
       return reply.code(201).send({ debt: await app.debts.create(req.userId, sid.parse(req.params).sid, body) });
+    });
+    r.put('/api/v1/spaces/:sid/debts/:id', async (req) => {
+      const p = sid.extend(id.shape).parse(req.params);
+      const body = z.object({
+        person: z.string().optional(), amount: money.optional(), dueDate: date.nullish(), note: z.string().optional(),
+        remindDaysBefore: z.number().int().min(0).max(30).optional(),
+      }).parse(req.body);
+      return { debt: await app.debts.edit(req.userId, p.sid, p.id, body) };
     });
     r.post('/api/v1/spaces/:sid/debts/:id/pay', async (req) => {
       const p = sid.extend(id.shape).parse(req.params);

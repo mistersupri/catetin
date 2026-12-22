@@ -32,7 +32,14 @@ public class NotificationCapturePlugin extends Plugin {
         ret.put("enabled", enabled);
         ret.put("lastSeenAt", NotificationStore.lastSeen(getContext()));
         ret.put("lastCapturedAt", NotificationStore.lastCaptured(getContext()));
+        ret.put("alerts", NotificationStore.alertsEnabled(getContext()));
         call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void setAlerts(PluginCall call) {
+        NotificationStore.setAlerts(getContext(), Boolean.TRUE.equals(call.getBoolean("enabled", false)));
+        call.resolve();
     }
 
     @PluginMethod

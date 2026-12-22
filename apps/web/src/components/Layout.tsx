@@ -7,6 +7,7 @@ import type { QuickEntry } from '@catetin/core';
 import { AddTransactionSheet } from '../features/transactions/AddTransactionSheet';
 import { CaptureChooser, OfflineNotice, type CaptureMode } from '../features/transactions/CaptureChooser';
 import { useNotificationSync } from '../lib/captureSync';
+import { useInboxAlerts } from '../lib/inboxAlerts';
 import { ReceiptSheet } from '../features/transactions/ReceiptSheet';
 import { QuickEntrySheet } from '../features/transactions/QuickEntrySheet';
 import { SplitBillSheet } from '../features/transactions/SplitBillSheet';
@@ -57,6 +58,7 @@ export function Layout() {
   const close = () => { setStep(null); setPrefill(null); };
   // Keep what the entry form needs in cache so recording keeps working offline.
   useNotificationSync(space.id);
+  useInboxAlerts(space.id);
   const counts = useQuery({ queryKey: ['capture-counts', space.id], queryFn: () => api.captureCounts(space.id), refetchInterval: 60_000 });
   useQuery({ queryKey: ['wallets', space.id], queryFn: () => api.wallets(space.id) });
   useQuery({ queryKey: ['categories', space.id], queryFn: () => api.categories(space.id) });

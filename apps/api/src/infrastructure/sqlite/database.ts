@@ -102,6 +102,9 @@ const MIGRATIONS: string[] = [
     space_id TEXT NOT NULL REFERENCES spaces(id) ON DELETE CASCADE, expires_at TEXT NOT NULL
   );
   `,
+  `
+  ALTER TABLE debts ADD COLUMN remind_days_before INTEGER NOT NULL DEFAULT 3;
+  `,
 ];
 
 /** Opens the database and applies pending migrations (tracked in `PRAGMA user_version`). */

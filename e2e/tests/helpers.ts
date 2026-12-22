@@ -93,15 +93,16 @@ export async function asAndroid(page: Page, opts: { listenerEnabled: boolean; it
           return { notifications: [] };
         }
         if (plugin !== 'NotificationCapture') return {};
-        if (method === 'status') return { enabled: state.enabled, lastSeenAt: state.items.length ? Date.now() : 0, lastCapturedAt: state.items.length ? Date.now() : 0 };
+        if (method === 'status') return { enabled: state.enabled, lastSeenAt: state.items.length ? Date.now() : 0, lastCapturedAt: state.items.length ? Date.now() : 0, alerts: (state as unknown as { alerts?: boolean }).alerts ?? false };
         if (method === 'pending') return { items: state.items };
         if (method === 'dismiss') state.items = state.items.filter((i) => i.id !== options.id);
         if (method === 'openSettings') state.enabled = true;
+        if (method === 'setAlerts') (state as unknown as { alerts: boolean }).alerts = !!(options as unknown as { enabled: boolean }).enabled;
         return {};
       },
       nativeCallback: () => 'listener-id',
       PluginHeaders: [
-        { name: 'NotificationCapture', methods: ['status', 'openSettings', 'pending', 'dismiss'].map((name) => ({ name, rtype: 'promise' })) },
+        { name: 'NotificationCapture', methods: ['status', 'openSettings', 'pending', 'dismiss', 'setAlerts'].map((name) => ({ name, rtype: 'promise' })) },
         { name: 'LocalNotifications', methods: ['requestPermissions', 'checkPermissions', 'getPending', 'cancel', 'schedule'].map((name) => ({ name, rtype: 'promise' })) },
         { name: 'App', methods: [{ name: 'addListener' }, { name: 'exitApp', rtype: 'promise' }] },
         { name: 'Browser', methods: [{ name: 'open', rtype: 'promise' }] },
