@@ -3,6 +3,10 @@ import { BellRing, ChevronRight, Flame, Inbox, Receipt, TrendingUp } from 'lucid
 import { Link } from 'react-router-dom';
 import { useAddTransaction } from '../components/Layout';
 import { Button, Card, EmptyState, IconTile, Money, ProgressBar, Spinner, usePrivacy } from '../components/kit';
+import { NetWorthCard } from '../features/dashboard/NetWorthCard';
+import { SafeToSpendCard } from '../features/dashboard/SafeToSpendCard';
+import { WalletCarousel } from '../features/dashboard/WalletCarousel';
+import { GoalRings } from '../features/goals/GoalRings';
 import { TransactionRow } from '../features/transactions/TransactionRow';
 import { api } from '../lib/api';
 import { iconByName } from '../lib/icons';
@@ -23,6 +27,8 @@ export function DashboardPage() {
   const inbox = useQuery({ queryKey: ['capture-counts', space.id], queryFn: () => api.captureCounts(space.id) });
   const unc = useQuery({ queryKey: ['uncategorized', space.id], queryFn: () => api.uncategorized(space.id) });
   const reminders = useQuery({ queryKey: ['reminders', space.id], queryFn: () => api.reminders(space.id) });
+  const wallets = useQuery({ queryKey: ['wallets', space.id], queryFn: () => api.wallets(space.id) });
+  const debts = useQuery({ queryKey: ['debts', space.id], queryFn: () => api.debts(space.id) });
   const add = useAddTransaction();
   const privacy = usePrivacy();
   if (q.isLoading || !q.data) return <Spinner />;
@@ -55,10 +61,11 @@ export function DashboardPage() {
               : <p className="num mt-0.5 font-bold">{mask(d.budget.remaining)}</p>}
           </div>
         </div>
-        <div className="mt-2 flex justify-between px-1 text-sm text-muted-foreground">
-          <span>Kekayaan bersih (saldo + investasi)</span><span className="num font-semibold text-foreground" data-testid="net-worth">{mask(d.netWorth)}</span>
-        </div>
       </section>
+
+      <NetWorthCard assets={d.netWorth} debts={debts.data?.totalHutang ?? 0} walletCount={wallets.data?.wallets.length ?? 0} cashflow={d.income - d.expense} />
+      <WalletCarousel wallets={wallets.data?.wallets ?? []} />
+      <SafeToSpendCard balance={d.totalBalance} reminders={reminders.data?.items ?? []} />
 
       {!!inbox.data?.pending && (
         <Link to="/kotak-masuk" data-testid="inbox-card" className="flex items-center gap-3 rounded-2xl bg-secondary px-4 py-3 text-secondary-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/40">
@@ -124,20 +131,7 @@ export function DashboardPage() {
       {d.goals.length > 0 && (
         <Card>
           <SectionHead title="Tujuan keuangan" to="/tujuan" cta="Semua" />
-          <ul className="space-y-3.5">
-            {d.goals.map((g) => {
-              const I = iconByName(g.icon);
-              return (
-                <li key={g.id} className="flex items-center gap-3">
-                  <IconTile icon={I} />
-                  <div className="min-w-0 flex-1">
-                    <div className="mb-1 flex justify-between text-sm"><span className="truncate font-semibold">{g.name}</span><span className="num text-muted-foreground">{Math.round((g.savedAmount / g.targetAmount) * 100)}%</span></div>
-                    <ProgressBar ratio={g.savedAmount / g.targetAmount} label={`Progres ${g.name}`} />
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
+          <GoalRings goals={d.goals} />
         </Card>
       )}
 

@@ -23,7 +23,7 @@ test('anggaran: buat, pantau pemakaian, peringatan saat melebihi batas', async (
 
   await addTransaction(page, { amount: '450000', category: 'Makan & Minum' });
   await expect(page.getByTestId('budget-remaining')).toHaveText('Rp 50.000');
-  await expect(page.getByText('Sisa Rp 50.000')).toBeVisible();
+  await expect(page.getByTestId('budget-item').getByText('Sisa Rp 50.000')).toBeVisible();
   await shot(page, '11-anggaran-hampir-habis');
 
   await addTransaction(page, { amount: '100000', category: 'Makan & Minum' });
