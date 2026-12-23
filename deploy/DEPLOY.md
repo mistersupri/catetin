@@ -57,7 +57,7 @@ Setelah mengubah `.env`: `docker compose up -d` (hanya layanan yang berubah yang
 - Cek siapa pemilik folder: `docker compose run --rm --no-deps --entrypoint ls api -ld /data`.
 
 ## Update dan rollback
-Rilis baru muncul sebagai image bertag semver (`0.3.1`, `0.3`, `0`, `latest`).
+Rilis baru muncul sebagai image bertag semver (`0.4.0`, `0.4`, `0`, `latest`).
 ```bash
 # update ke versi terbaru
 docker compose pull && docker compose up -d

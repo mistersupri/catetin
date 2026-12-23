@@ -192,6 +192,8 @@ export interface Debt {
   amount: number;
   paidAmount: number;
   dueDate: string | null;
+  /** How many days before the due date the reminder turns "soon" and notifies. */
+  remindDaysBefore: number;
   note: string;
   createdBy: string;
   createdAt: string;

@@ -19,3 +19,4 @@ export * from './domain/reminders.js';
 export * from './domain/calc.js';
 export * from './domain/csvImport.js';
 export type { TelegramUpdate } from './application/telegram.js';
+export * from './domain/safeToSpend.js';

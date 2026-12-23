@@ -131,13 +131,37 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
   );
 }
 
-export function ProgressBar({ ratio, level = 'ok', label }: { ratio: number; level?: 'ok' | 'warning' | 'over'; label: string }) {
+/** `marker` (0..1) draws a tick, e.g. where spending "should" be by today. */
+export function ProgressBar({ ratio, level = 'ok', label, marker }: { ratio: number; level?: 'ok' | 'warning' | 'over'; label: string; marker?: number }) {
   const pct = Math.round(Math.min(100, Math.max(0, ratio * 100)));
-  return (
+  const bar = (
     <Progress
       value={pct} aria-label={label}
       indicatorClassName={cn(level === 'warning' && 'bg-amber-500', level === 'over' && 'bg-expense')}
     />
+  );
+  if (marker === undefined) return bar;
+  return (
+    <div className="relative" data-testid="pace-marker-wrap">
+      {bar}
+      <span aria-hidden data-testid="pace-marker" className="absolute -top-1 h-[18px] w-0.5 rounded-full bg-foreground/70" style={{ left: `calc(${Math.min(100, Math.max(0, marker * 100))}% - 1px)` }} />
+    </div>
+  );
+}
+
+/** Circular progress with content in the middle (goal cards). */
+export function Ring({ ratio, size = 76, stroke = 8, children, label }: { ratio: number; size?: number; stroke?: number; children?: ReactNode; label: string }) {
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  const pct = Math.min(1, Math.max(0, ratio));
+  return (
+    <div className="relative grid shrink-0 place-items-center" style={{ width: size, height: size }} role="img" aria-label={label}>
+      <svg width={size} height={size} className="-rotate-90" aria-hidden>
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={stroke} className="stroke-muted" />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={stroke} strokeLinecap="round" className="stroke-primary" strokeDasharray={c} strokeDashoffset={c * (1 - pct)} style={{ transition: 'stroke-dashoffset .8s cubic-bezier(.2,.8,.2,1)' }} />
+      </svg>
+      <div className="absolute inset-0 grid place-items-center">{children}</div>
+    </div>
   );
 }
 

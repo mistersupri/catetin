@@ -38,6 +38,7 @@ final class NotificationStore {
 
     private static final String SEEN = "seen_at";
     private static final String CAPTURED = "captured_at";
+    private static final String ALERTS = "alerts";
 
     private NotificationStore() {}
 
@@ -50,11 +51,15 @@ final class NotificationStore {
     static long lastSeen(Context c) { return prefs(c).getLong(SEEN, 0); }
     static long lastCaptured(Context c) { return prefs(c).getLong(CAPTURED, 0); }
 
-    static synchronized void add(Context c, String id, String app, String title, String text, long postedAt) {
+    static boolean alertsEnabled(Context c) { return prefs(c).getBoolean(ALERTS, false); }
+    static void setAlerts(Context c, boolean on) { prefs(c).edit().putBoolean(ALERTS, on).apply(); }
+
+    /** Returns true when the notification was new (not stored before). */
+    static synchronized boolean add(Context c, String id, String app, String title, String text, long postedAt) {
         try {
             JSONArray current = load(c);
             for (int i = 0; i < current.length(); i++) {
-                if (id.equals(current.getJSONObject(i).optString("id"))) return;
+                if (id.equals(current.getJSONObject(i).optString("id"))) return false;
             }
             JSONObject o = new JSONObject();
             o.put("id", id);
@@ -65,8 +70,10 @@ final class NotificationStore {
             current.put(o);
             save(c, trim(current));
             prefs(c).edit().putLong(CAPTURED, System.currentTimeMillis()).apply();
+            return true;
         } catch (JSONException ignored) {
             // a malformed entry is simply dropped
+            return false;
         }
     }
 

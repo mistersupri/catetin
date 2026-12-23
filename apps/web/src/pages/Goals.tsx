@@ -3,6 +3,7 @@ import { Target, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import type { Goal } from '@catetin/core';
 import { Button, Card, EmptyState, ErrorNote, IconTile, Field, MoneyInput, PageHeader, ProgressBar, Sheet, Spinner } from '../components/kit';
+import { GoalRings } from '../features/goals/GoalRings';
 import { GoalWizard } from '../features/goals/GoalWizard';
 import { api } from '../lib/api';
 import { formatRupiah } from '../lib/format';
@@ -30,6 +31,12 @@ export function GoalsPage() {
       {!q.data ? <Spinner /> : goals.length === 0 ? (
         <Card><EmptyState icon={Target} title="Belum ada tujuan" text="Dana darurat, liburan, DP rumah. Mulai dari satu tujuan." action={<Button onClick={() => setOpen(true)}>Buat tujuan</Button>} /></Card>
       ) : (
+        <>
+        <Card>
+          <p className="text-sm text-muted-foreground">Terkumpul</p>
+          <p className="num text-xl font-extrabold" data-testid="goals-total">{formatRupiah(goals.reduce((n, g) => n + g.savedAmount, 0))} <span className="text-sm font-semibold text-muted-foreground">dari {formatRupiah(goals.reduce((n, g) => n + g.targetAmount, 0))}</span></p>
+          <div className="mt-3"><GoalRings goals={goals} /></div>
+        </Card>
         <ul className="space-y-3">
           {goals.map((g) => {
             const ratio = g.savedAmount / g.targetAmount;
@@ -52,6 +59,7 @@ export function GoalsPage() {
             );
           })}
         </ul>
+        </>
       )}
       <GoalWizard open={open} onClose={() => setOpen(false)} />
       <Sheet open={!!funding} onClose={() => setFunding(null)} title={`Setor ke ${funding?.name ?? ''}`}>

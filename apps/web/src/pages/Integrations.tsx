@@ -1,10 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, ChevronRight, Mail, Send } from 'lucide-react';
+import { useState } from 'react';
+import { Bell, BellRing, ChevronRight, Mail, Send } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Badge } from '@/components/ui/badge';
 import { Button, Card, ErrorNote, IconTile, PageHeader } from '../components/kit';
 import { api } from '../lib/api';
 import { NotificationCapture } from '../lib/notificationCapture';
+import { inboxAlertsOn, setInboxAlerts } from '../lib/inboxAlerts';
 import { isNative } from '../lib/platform';
 import { useSession } from '../lib/session';
 
@@ -55,6 +57,31 @@ function TelegramCard() {
   );
 }
 
+function InboxAlertsCard() {
+  const [on, setOn] = useState(inboxAlertsOn());
+  const [denied, setDenied] = useState(false);
+  const toggle = async () => {
+    const next = await setInboxAlerts(!on);
+    setOn(next); setDenied(!on && !next);
+  };
+  return (
+    <Card className="space-y-2" data-testid="inbox-alerts-card">
+      <div className="flex items-center gap-3">
+        <IconTile icon={BellRing} className="size-10" />
+        <div className="min-w-0 flex-1">
+          <h2 className="font-bold">Beri tahu pesan masuk</h2>
+          <p className="text-sm text-muted-foreground">Bunyikan notifikasi saat ada catatan baru di Kotak masuk.</p>
+        </div>
+        <button role="switch" aria-checked={on} aria-label="Beri tahu pesan masuk" onClick={() => void toggle()} className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${on ? 'bg-primary' : 'bg-muted-foreground/30'}`}>
+          <span className={`absolute left-0.5 top-0.5 size-6 rounded-full bg-white transition-transform ${on ? 'translate-x-5' : ''}`} />
+        </button>
+      </div>
+      <p className="text-xs text-muted-foreground">Pembayaran dari notifikasi HP diberitahukan langsung, bahkan saat aplikasi tertutup. Pesan dari Telegram dan Gmail diberitahukan saat aplikasi dibuka atau berjalan di latar, karena belum ada layanan push dari server.</p>
+      {denied && <p className="text-sm font-semibold text-destructive" role="alert">Izin notifikasi ditolak. Aktifkan lewat Info aplikasi, lalu coba lagi.</p>}
+    </Card>
+  );
+}
+
 export function IntegrationsPage() {
   const { space } = useSession();
   const gmail = useQuery({ queryKey: ['gmail-status'], queryFn: api.gmailStatus });
@@ -65,6 +92,7 @@ export function IntegrationsPage() {
       <Section title="Otomatis dari HP">
         <Row icon={Bell} title="Notifikasi aplikasi" text={isNative ? 'Bank dan e-wallet' : 'Hanya di aplikasi Android'} to="/kotak-masuk" status={isNative ? { label: notif.data?.enabled ? 'Aktif' : 'Belum aktif', on: notif.data?.enabled } : undefined} />
       </Section>
+      {isNative && <InboxAlertsCard />}
       <Section title="Otomatis dari email">
         <Row icon={Mail} title="Gmail" text="Struk dan bukti bayar di kotak masukmu" to="/kotak-masuk" status={gmail.data ? { label: !gmail.data.available ? 'Belum aktif' : gmail.data.connected ? 'Terhubung' : 'Belum', on: gmail.data.connected } : undefined} />
       </Section>

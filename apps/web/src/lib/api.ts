@@ -145,7 +145,8 @@ export const api = {
   deleteGoal: (id: string, gid: string) => del(`${s(id)}/goals/${gid}`),
 
   debts: (id: string) => get<{ items: Debt[]; totalHutang: number; totalPiutang: number }>(`${s(id)}/debts`),
-  createDebt: (id: string, b: { kind: DebtKind; person: string; amount: number; dueDate?: string | null; note?: string }) => post(`${s(id)}/debts`, b),
+  createDebt: (id: string, b: { kind: DebtKind; person: string; amount: number; dueDate?: string | null; note?: string; remindDaysBefore?: number }) => post(`${s(id)}/debts`, b),
+  editDebt: (id: string, did: string, b: { person?: string; amount?: number; dueDate?: string | null; note?: string; remindDaysBefore?: number }) => put<{ debt: Debt }>(`${s(id)}/debts/${did}`, b),
   payDebt: (id: string, did: string, amount: number) => post(`${s(id)}/debts/${did}/pay`, { amount }),
   deleteDebt: (id: string, did: string) => del(`${s(id)}/debts/${did}`),
 

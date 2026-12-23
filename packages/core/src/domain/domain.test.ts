@@ -249,3 +249,29 @@ describe('csv import', () => {
     expect(stableHash('a|b')).not.toBe(stableHash('a|c'));
   });
 });
+
+import { nextPayday, safeToSpend } from './safeToSpend.js';
+import type { ReminderItem } from './entities.js';
+
+describe('safe to spend', () => {
+  it('finds the next payday after today and clamps short months', () => {
+    expect(nextPayday('2026-12-14', 25)).toBe('2026-12-25');
+    expect(nextPayday('2026-12-25', 25)).toBe('2027-01-25'); // payday itself plans for the next one
+    expect(nextPayday('2026-12-30', 5)).toBe('2027-01-05');
+    expect(nextPayday('2027-02-10', 31)).toBe('2027-02-28');
+    expect(nextPayday('2026-01-31', 31)).toBe('2026-02-28');
+  });
+
+  it('sets aside bills and debts due before payday, not receivables or later ones', () => {
+    const item = (o: Partial<ReminderItem>): ReminderItem => ({ key: 'k', source: 'reminder', id: 'i', kind: 'tagihan', title: 't', amount: 0, dueDate: '2026-12-20', daysLeft: 6, status: 'soon', repeat: 'none', remindDaysBefore: 3, ...o });
+    const r = safeToSpend(5_000_000, [
+      item({ amount: 450_000 }),
+      item({ kind: 'hutang', amount: 500_000, dueDate: '2026-12-10', daysLeft: -4, status: 'overdue' }),
+      item({ kind: 'piutang', amount: 900_000 }),
+      item({ amount: 300_000, dueDate: '2027-01-02' }),
+      item({ amount: null }),
+    ], '2026-12-14', '2026-12-25');
+    expect(r).toMatchObject({ reserved: 950_000, reservedCount: 2, safe: 4_050_000, daysLeft: 11, perDay: 368_181 });
+    expect(safeToSpend(100_000, [item({ amount: 450_000 })], '2026-12-14', '2026-12-25')).toMatchObject({ safe: 0, perDay: 0 });
+  });
+});

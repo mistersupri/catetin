@@ -8,8 +8,6 @@ import { requireMember } from './access.js';
 
 const KINDS: ReminderKind[] = ['tagihan', 'hutang', 'piutang', 'lainnya'];
 const REPEATS: ReminderRepeat[] = ['none', 'weekly', 'monthly', 'yearly'];
-/** Debts with a due date are reminded this many days ahead. */
-const DEBT_LEAD_DAYS = 3;
 
 export function reminderUseCases(d: Deps) {
   const load = async (spaceId: string, id: string): Promise<Reminder> => {
@@ -33,7 +31,7 @@ export function reminderUseCases(d: Deps) {
           return {
             key: `debt:${x.id}`, source: 'debt', id: x.id, kind: x.kind, amount: x.amount - x.paidAmount, dueDate: x.dueDate!, daysLeft,
             title: x.kind === 'hutang' ? `Bayar hutang ke ${x.person}` : `Tagih piutang dari ${x.person}`,
-            status: reminderStatus(daysLeft, DEBT_LEAD_DAYS), repeat: 'none', remindDaysBefore: DEBT_LEAD_DAYS,
+            status: reminderStatus(daysLeft, x.remindDaysBefore), repeat: 'none', remindDaysBefore: x.remindDaysBefore,
           };
         }),
       ].sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.title.localeCompare(b.title));
