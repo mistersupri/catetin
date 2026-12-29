@@ -47,19 +47,19 @@ export function DashboardPage() {
         </div>
         <div className="mt-1 flex items-start justify-between gap-3">
           <p className="num text-[40px] font-extrabold leading-none tracking-tight" data-testid="month-expense">{mask(d.expense)}</p>
-          <span data-testid="streak" title="Hari berturut-turut kamu mencatat" className="mt-1 inline-flex shrink-0 items-center gap-1.5 rounded-full bg-muted px-3 py-1.5 text-sm font-bold text-warning">
+          <Link to="/streak" data-testid="streak" title="Hari berturut-turut kamu mencatat" className="mt-1 inline-flex shrink-0 items-center gap-1.5 rounded-full bg-muted px-3 py-1.5 text-sm font-bold text-warning outline-none focus-visible:ring-3 focus-visible:ring-ring/40">
             <Flame className="size-4" aria-hidden />{d.streak} hari
-          </span>
+          </Link>
         </div>
         <div className="mt-4 grid grid-cols-3 gap-2 rounded-2xl bg-muted p-3.5 text-sm">
-          <div><p className="text-muted-foreground">Hari ini</p><p className="num mt-0.5 font-bold" data-testid="today-expense">{mask(d.todayExpense)}</p></div>
-          <div><p className="text-muted-foreground">Total saldo</p><p className="num mt-0.5 font-bold" data-testid="total-balance">{mask(d.totalBalance)}</p></div>
-          <div>
+          <Link to="/transaksi" className="-m-1.5 rounded-xl p-1.5 outline-none hover:bg-background/60 focus-visible:ring-3 focus-visible:ring-ring/40"><p className="text-muted-foreground">Hari ini</p><p className="num mt-0.5 font-bold" data-testid="today-expense">{mask(d.todayExpense)}</p></Link>
+          <Link to="/dompet" className="-m-1.5 rounded-xl p-1.5 outline-none hover:bg-background/60 focus-visible:ring-3 focus-visible:ring-ring/40"><p className="text-muted-foreground">Total saldo</p><p className="num mt-0.5 font-bold" data-testid="total-balance">{mask(d.totalBalance)}</p></Link>
+          <Link to="/anggaran" className="-m-1.5 rounded-xl p-1.5 outline-none hover:bg-background/60 focus-visible:ring-3 focus-visible:ring-ring/40">
             <p className="text-muted-foreground">Sisa anggaran</p>
             {d.budget.count === 0
-              ? <Link to="/anggaran" className="mt-0.5 block font-bold text-primary">Buat</Link>
+              ? <span className="mt-0.5 block font-bold text-primary">Buat</span>
               : <p className="num mt-0.5 font-bold">{mask(d.budget.remaining)}</p>}
-          </div>
+          </Link>
         </div>
       </section>
 
@@ -96,8 +96,8 @@ export function DashboardPage() {
       })()}
 
       <div className="grid grid-cols-2 gap-3">
-        <Card><p className="text-xs font-semibold text-muted-foreground">Pemasukan bulan ini</p><p className="mt-1 text-lg font-extrabold"><Money value={d.income} tone="income" /></p></Card>
-        <Card><p className="text-xs font-semibold text-muted-foreground">Space</p><p className="mt-1 truncate text-lg font-extrabold">{space.name}</p><p className="text-xs text-muted-foreground">{d.memberCount} anggota</p></Card>
+        <Link to="/laporan" className="rounded-2xl outline-none focus-visible:ring-3 focus-visible:ring-ring/40"><Card className="h-full"><p className="text-xs font-semibold text-muted-foreground">Pemasukan bulan ini</p><p className="mt-1 text-lg font-extrabold"><Money value={d.income} tone="income" /></p></Card></Link>
+        <Link to="/space" className="rounded-2xl outline-none focus-visible:ring-3 focus-visible:ring-ring/40"><Card className="h-full"><p className="text-xs font-semibold text-muted-foreground">Space</p><p className="mt-1 truncate text-lg font-extrabold">{space.name}</p><p className="text-xs text-muted-foreground">{d.memberCount} anggota</p></Card></Link>
       </div>
 
       <Card>

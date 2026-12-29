@@ -1,6 +1,6 @@
-import { Calculator as CalcIcon, ChevronLeft, ChevronRight, Eye, EyeOff, type LucideIcon } from 'lucide-react';
+import { Calculator as CalcIcon, ChevronLeft, ChevronRight, Eye, EyeOff, X, type LucideIcon } from 'lucide-react';
 import { evalAmount } from '@catetin/core';
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -223,4 +223,54 @@ export function usePrivacy() {
   const [hidden, setHidden] = useState(() => localStorage.getItem('catetin.hide') === '1');
   const toggle = () => setHidden((h) => { localStorage.setItem('catetin.hide', h ? '0' : '1'); return !h; });
   return { hidden, toggle, Icon: hidden ? EyeOff : Eye };
+}
+
+/**
+ * Names as tags: type a name and press Enter or comma and it becomes a chip; Backspace on an empty box removes the last one;
+ * pasting "Andi, Budi" adds both. Text still being typed counts too (see `draft`), so nothing is lost when the form is submitted.
+ */
+export function TagInput({ id, tags, onTags, draft, onDraft, placeholder, max = 20 }: {
+  id?: string; tags: string[]; onTags(t: string[]): void; draft: string; onDraft(v: string): void; placeholder?: string; max?: number;
+}) {
+  const box = useRef<HTMLInputElement>(null);
+  const add = (raw: string[]) => {
+    const next = [...tags];
+    for (const r of raw.map((x) => x.trim().slice(0, 30)).filter(Boolean)) {
+      if (next.length >= max) break;
+      if (!next.some((t) => t.toLowerCase() === r.toLowerCase())) next.push(r);
+    }
+    onTags(next);
+  };
+  const change = (v: string) => {
+    if (!/[,;\n]/.test(v)) { onDraft(v); return; }
+    const parts = v.split(/[,;\n]/);
+    const rest = parts.pop() ?? '';
+    add(parts);
+    onDraft(rest.trimStart());
+  };
+  const keydown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if ((e.key === 'Enter' || e.key === 'Tab') && draft.trim()) { e.preventDefault(); add([draft]); onDraft(''); }
+    else if (e.key === 'Enter') e.preventDefault(); // an empty Enter must not submit the form by accident
+    else if (e.key === 'Backspace' && !draft && tags.length) onTags(tags.slice(0, -1));
+  };
+  return (
+    <div
+      onClick={() => box.current?.focus()}
+      className="flex min-h-11 w-full cursor-text flex-wrap items-center gap-1.5 rounded-xl border border-input bg-background px-2.5 py-1.5 transition focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/25"
+      data-testid="tag-input"
+    >
+      {tags.map((t) => (
+        <span key={t} className="inline-flex items-center gap-1 rounded-full bg-secondary py-1 pl-3 pr-1 text-sm font-semibold text-secondary-foreground" data-testid="tag">
+          {t}
+          <button type="button" aria-label={`Hapus ${t}`} onClick={(e) => { e.stopPropagation(); onTags(tags.filter((x) => x !== t)); }} className="grid size-5 place-items-center rounded-full hover:bg-foreground/10"><X className="size-3.5" aria-hidden /></button>
+        </span>
+      ))}
+      <input
+        ref={box} id={id} value={draft} placeholder={tags.length ? '' : placeholder} maxLength={60}
+        onChange={(e) => change(e.target.value)} onKeyDown={keydown}
+        onBlur={() => { if (draft.trim()) { add([draft]); onDraft(''); } }}
+        className="min-w-24 flex-1 bg-transparent py-1 text-[15px] outline-none placeholder:text-muted-foreground"
+      />
+    </div>
+  );
 }

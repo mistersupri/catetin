@@ -126,7 +126,7 @@ export const api = {
   importRows: (id: string, b: { walletId: string; rows: ImportDraft[] }) => post<{ added: number; duplicates: number }>(`${s(id)}/transactions/import`, b),
   categories: (id: string) => get<{ categories: Category[] }>(`${s(id)}/categories`),
 
-  transactions: (id: string, q: { month?: string; type?: string; limit?: number } = {}) => {
+  transactions: (id: string, q: { month?: string; type?: string; walletId?: string; limit?: number } = {}) => {
     const p = new URLSearchParams(Object.entries(q).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => [k, String(v)]));
     return get<{ transactions: TransactionView[] }>(`${s(id)}/transactions?${p}`);
   },

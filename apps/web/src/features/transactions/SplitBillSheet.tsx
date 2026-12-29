@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Button, ErrorNote, Field, Input, MoneyInput, Select, Sheet } from '../../components/kit';
+import { Button, ErrorNote, Field, Input, MoneyInput, Select, Sheet, TagInput } from '../../components/kit';
 import { api } from '../../lib/api';
 import { formatRupiah, todayStr } from '../../lib/format';
 import { useSession } from '../../lib/session';
@@ -10,13 +10,15 @@ export function SplitBillSheet({ open, onClose }: { open: boolean; onClose(): vo
   const { space } = useSession();
   const qc = useQueryClient();
   const [total, setTotal] = useState(0);
-  const [friends, setFriends] = useState('');
+  const [tags, setTags] = useState<string[]>([]);
+  const [draft, setDraft] = useState('');
   const [note, setNote] = useState('');
   const [walletId, setWalletId] = useState('');
   const [categoryId, setCategoryId] = useState('');
   const wallets = useQuery({ queryKey: ['wallets', space.id], queryFn: () => api.wallets(space.id), enabled: open });
   const cats = useQuery({ queryKey: ['categories', space.id], queryFn: () => api.categories(space.id), enabled: open });
-  const names = friends.split(',').map((n) => n.trim()).filter(Boolean);
+  // what is still being typed counts as a name, so pressing Simpan right after typing loses nothing
+  const names = [...tags, ...draft.split(/[,;]/).map((n) => n.trim()).filter(Boolean)].filter((n, i, a) => a.findIndex((m) => m.toLowerCase() === n.toLowerCase()) === i);
   const people = names.length + 1;
   const share = Math.floor(total / people);
   const myShare = total - share * names.length; // remainder rounds onto me, so shares sum exactly to the total
@@ -29,7 +31,7 @@ export function SplitBillSheet({ open, onClose }: { open: boolean; onClose(): vo
       await api.createTransaction(space.id, { type: 'expense', amount: myShare, walletId: wid, categoryId: cid, note: note || 'Split bill', date: todayStr() });
       for (const person of names) await api.createDebt(space.id, { kind: 'piutang', person, amount: share, note: note || 'Split bill' });
     },
-    onSuccess: async () => { await qc.invalidateQueries(); setTotal(0); setFriends(''); setNote(''); onClose(); },
+    onSuccess: async () => { await qc.invalidateQueries(); setTotal(0); setTags([]); setDraft(''); setNote(''); onClose(); },
   });
   const ok = total > 0 && names.length > 0 && share > 0 && wid && cid;
 
@@ -37,8 +39,8 @@ export function SplitBillSheet({ open, onClose }: { open: boolean; onClose(): vo
     <Sheet open={open} onClose={onClose} title="Split bill">
       <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (ok) save.mutate(); }}>
         <Field label="Total tagihan (yang kamu bayar)">{(id) => <MoneyInput id={id} large autoFocus value={total} onChange={setTotal} />}</Field>
-        <Field label="Teman yang ikut" hint="Pisahkan dengan koma. Bagian mereka dicatat sebagai piutang.">
-          {(id) => <Input id={id} value={friends} onChange={(e) => setFriends(e.target.value)} placeholder="Andi, Budi, Citra" />}
+        <Field label="Teman yang ikut" hint="Ketik nama lalu tekan Enter atau koma. Bagian mereka dicatat sebagai piutang.">
+          {(id) => <TagInput id={id} tags={tags} onTags={setTags} draft={draft} onDraft={setDraft} placeholder="Andi, Budi, Citra" />}
         </Field>
         <Field label="Catatan (opsional)">{(id) => <Input id={id} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Mis. makan malam" />}</Field>
         <div className="grid grid-cols-2 gap-3">
