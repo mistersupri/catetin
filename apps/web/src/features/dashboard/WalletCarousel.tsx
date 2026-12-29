@@ -39,7 +39,8 @@ export function WalletCarousel({ wallets }: { wallets: WalletView[] }) {
         {wallets.map((w, i) => {
           const I = WALLET_ICON[w.type]!;
           return (
-            <li key={w.id} data-testid="wallet-card" className={`relative aspect-[1.9/1] w-[80%] max-w-[340px] shrink-0 snap-start overflow-hidden rounded-3xl bg-gradient-to-br ${TONE[i % TONE.length]} p-4 text-white shadow-md`}>
+            <li key={w.id} className="w-[80%] max-w-[340px] shrink-0 snap-start">
+            <Link to={`/dompet/${w.id}`} aria-label={`Dompet ${w.name}, lihat transaksinya`} data-testid="wallet-card" className={`relative block aspect-[1.9/1] overflow-hidden rounded-3xl bg-gradient-to-br ${TONE[i % TONE.length]} p-4 text-white shadow-md outline-none focus-visible:ring-3 focus-visible:ring-ring/40`}>
               <span aria-hidden className="pointer-events-none absolute -right-8 -top-8 size-40 rounded-full bg-white/5" />
               <span aria-hidden className="pointer-events-none absolute -bottom-12 right-6 size-32 rounded-full bg-white/5" />
               <div className="relative flex items-center gap-2">
@@ -48,6 +49,7 @@ export function WalletCarousel({ wallets }: { wallets: WalletView[] }) {
               </div>
               <p className="num relative mt-5 text-2xl font-extrabold tracking-tight">{privacy.hidden ? 'Rp ••••••' : formatRupiah(w.balance)}</p>
               <p className="relative mt-0.5 text-xs text-white/70">{LABEL[w.type]}</p>
+            </Link>
             </li>
           );
         })}

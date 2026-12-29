@@ -14,7 +14,7 @@ test('impor CSV lalu beri kategori', async ({ page }) => {
   await page.goto('/akun');
   await page.getByRole('link', { name: /Impor data/ }).click();
   await expect(page.getByRole('heading', { name: 'Impor data' })).toBeVisible();
-  await page.getByLabel('Pilih berkas CSV').setInputFiles({ name: 'mutasi.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
+  await page.getByLabel('Pilih berkas impor').setInputFiles({ name: 'mutasi.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
   await expect(page.getByTestId('import-summary')).toContainText('3 baris siap, 1 dilewati');
   await shot(page, '37-impor-pratinjau');
   await page.getByRole('button', { name: 'Impor 3 transaksi' }).click();
@@ -23,7 +23,7 @@ test('impor CSV lalu beri kategori', async ({ page }) => {
 
   // importing the same file again adds nothing
   await page.goto('/impor');
-  await page.getByLabel('Pilih berkas CSV').setInputFiles({ name: 'mutasi.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
+  await page.getByLabel('Pilih berkas impor').setInputFiles({ name: 'mutasi.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
   await page.getByRole('button', { name: 'Impor 3 transaksi' }).click();
   await expect(page.getByTestId('import-done')).toContainText('0 transaksi masuk');
   await expect(page.getByTestId('import-done')).toContainText('3 baris dilewati');

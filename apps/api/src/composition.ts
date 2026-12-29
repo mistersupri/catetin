@@ -7,6 +7,7 @@ import { GeminiEmailExtractor, GoogleGmailClient, SimulatedGmailClient } from '.
 import { GeminiReceiptScanner, SimulatedReceiptScanner } from './infrastructure/receipts/scanners.js';
 import { AntamBuybackFirst, CachedGoldSource, LogamMuliaGoldSource, SimulatedGoldSource } from './infrastructure/market/gold.js';
 import { HttpTelegramClient, SimulatedTelegramClient } from './infrastructure/telegram/client.js';
+import { CachedFxSource, LiveFxSource, SimulatedFxSource } from './infrastructure/market/fx.js';
 import { CachedMarketProvider, SimulatedMarketProvider, YahooMarketProvider } from './infrastructure/market/providers.js';
 
 export interface Container {
@@ -32,6 +33,7 @@ export function buildContainer(config: Config, overrides: Partial<Deps> = {}): C
     clock: { now: () => new Date() },
     market,
     gold,
+    fx: new CachedFxSource(config.marketProvider === 'simulated' ? new SimulatedFxSource() : new LiveFxSource()),
     telegram: config.telegramProvider === 'simulated' ? new SimulatedTelegramClient()
       : config.telegramProvider === 'telegram' ? new HttpTelegramClient(config.telegramBotToken!, config.telegramBotUsername) : undefined,
     receipts: config.receiptProvider === 'simulated' ? new SimulatedReceiptScanner()

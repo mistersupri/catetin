@@ -6,7 +6,7 @@
 
 :root {
   --radius: 1rem;
-  --background: #ffffff;
+  --background: #f1f5fc;
   --foreground: #0e1a33;
   --card: #ffffff;
   --card-foreground: #0e1a33;
@@ -16,12 +16,12 @@
   --primary-foreground: #ffffff;
   --secondary: #e8f0fe;
   --secondary-foreground: #0f3fa6;
-  --muted: #f1f5fb;
+  --muted: #e8eef9;
   --muted-foreground: #55657d;
-  --accent: #eef3fc;
+  --accent: #e3ecfb;
   --accent-foreground: #0f3fa6;
   --destructive: #d92d3a;
-  --border: #e3e9f2;
+  --border: #dfe7f4;
   --input: #cfd9e8;
   --ring: #1556d8;
   --income: #08795a;
@@ -67,6 +67,10 @@
   button:disabled, [aria-disabled='true'] { cursor: not-allowed; }
 }
 .num { font-variant-numeric: tabular-nums; }
+/* Frosted glass: translucent, blurred, with a thin light edge. Used by the floating bar and the cards on the blue header. */
+.glass { background: rgb(255 255 255 / 0.62); -webkit-backdrop-filter: blur(22px) saturate(1.7); backdrop-filter: blur(22px) saturate(1.7); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.7), 0 14px 34px -12px rgb(16 42 110 / 0.38); }
+.glass-dark { background: rgb(255 255 255 / 0.12); -webkit-backdrop-filter: blur(16px) saturate(1.5); backdrop-filter: blur(16px) saturate(1.5); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.18); }
+.hero-bg { background-color: #0b1f55; background-image: radial-gradient(120% 70% at 85% -10%, rgb(59 130 246 / 0.55), transparent 60%), radial-gradient(90% 60% at 0% 30%, rgb(99 102 241 / 0.35), transparent 60%), linear-gradient(rgb(255 255 255 / 0.05) 1px, transparent 1px), linear-gradient(90deg, rgb(255 255 255 / 0.05) 1px, transparent 1px), linear-gradient(180deg, #0a2060 0%, #123a9e 60%, #1a55d6 100%); background-size: auto, auto, 56px 56px, 56px 56px, auto; }
 .pb-safe { padding-bottom: max(0.5rem, var(--safe-bottom)); }
 /* The Android shell draws the page edge to edge. Capacitor reports the bar sizes through env() (new WebView) and
    through --safe-area-inset-* (old WebView); take whichever is larger so the header never sits under the status bar. */

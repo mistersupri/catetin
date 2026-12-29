@@ -19,6 +19,10 @@ import { ReportsPage } from './pages/Reports';
 import { SpacesPage } from './pages/Spaces';
 import { TransactionsPage } from './pages/Transactions';
 import { WalletsPage } from './pages/Wallets';
+import { WalletDetailPage } from './pages/WalletDetail';
+import { NetWorthPage } from './pages/NetWorth';
+import { ConverterPage } from './pages/Converter';
+import { StreakPage } from './pages/Streak';
 
 export function App() {
   return (
@@ -46,6 +50,10 @@ export function App() {
         <Route path="integrasi" element={<IntegrationsPage />} />
         <Route path="beri-kategori" element={<CategorizePage />} />
         <Route path="dompet" element={<WalletsPage />} />
+        <Route path="dompet/:id" element={<WalletDetailPage />} />
+        <Route path="kekayaan" element={<NetWorthPage />} />
+        <Route path="kurs" element={<ConverterPage />} />
+        <Route path="streak" element={<StreakPage />} />
         <Route path="tujuan" element={<GoalsPage />} />
         <Route path="hutang" element={<DebtsPage />} />
         <Route path="space" element={<SpacesPage />} />

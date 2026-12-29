@@ -74,6 +74,7 @@ export function buildServer(c: Container, config: Pick<Config, 'corsOrigin' | 'a
   server.post('/api/v1/auth/login', async (req) =>
     app.auth.login(z.object({ email: z.string(), password: z.string() }).parse(req.body)));
   server.get('/api/v1/market/overview', async () => app.market.overview());
+  server.get('/api/v1/market/fx', async () => app.fx.rates());
   server.get('/api/v1/market/gold', async () => app.market.gold());
   server.get('/api/v1/market/instruments', async (req) => {
     const q = z.object({ kind: z.enum(['stock', 'mutual_fund', 'bond', 'sbn', 'fr']), q: z.string().default('') }).parse(req.query);
@@ -198,6 +199,10 @@ export function buildServer(c: Container, config: Pick<Config, 'corsOrigin' | 'a
 
     r.get('/api/v1/spaces/:sid/categories', async (req) => ({ categories: await app.transactions.categories(req.userId, sid.parse(req.params).sid) }));
 
+    r.post('/api/v1/spaces/:sid/categories', async (req, reply) => {
+      const body = z.object({ name: z.string(), type: z.enum(['income', 'expense']), icon: z.string().optional() }).parse(req.body);
+      return reply.code(201).send({ category: await app.transactions.createCategory(req.userId, sid.parse(req.params).sid, body) });
+    });
     r.get('/api/v1/spaces/:sid/transactions', async (req) => {
       const q = z.object({
         from: date.optional(), to: date.optional(), month: month.optional(),
@@ -211,10 +216,13 @@ export function buildServer(c: Container, config: Pick<Config, 'corsOrigin' | 'a
       return { transactions: await app.transactions.list(req.userId, sid.parse(req.params).sid, { ...rest, ...range }) };
     });
     r.get('/api/v1/spaces/:sid/transactions/uncategorized', async (req) => app.transactions.uncategorized(req.userId, sid.parse(req.params).sid));
-    r.post('/api/v1/spaces/:sid/transactions/import', { bodyLimit: 1_000_000 }, async (req) => {
+    r.post('/api/v1/spaces/:sid/transactions/import', { bodyLimit: 3_000_000 }, async (req) => {
       const body = z.object({
-        walletId: z.string(),
-        rows: z.array(z.object({ date, type: z.enum(['expense', 'income']), amount: money, note: z.string().max(200).default('') })).max(2000),
+        walletId: z.string().optional(),
+        rows: z.array(z.object({
+          date, type: z.enum(['expense', 'income', 'transfer']), amount: money, note: z.string().max(200).default(''),
+          walletId: z.string().optional(), toWalletId: z.string().optional(), categoryId: z.string().nullish(),
+        })).max(5000),
       }).parse(req.body);
       return app.transactions.importRows(req.userId, sid.parse(req.params).sid, body);
     });
@@ -336,6 +344,15 @@ export function buildServer(c: Container, config: Pick<Config, 'corsOrigin' | 'a
         quantity: z.number().positive(), price: money, date,
       }).parse(req.body);
       return reply.code(201).send({ holding: await app.portfolio.buy(req.userId, sid.parse(req.params).sid, body) });
+    });
+    r.post('/api/v1/spaces/:sid/holdings/import', { bodyLimit: 2_000_000 }, async (req) => {
+      const body = z.object({
+        trades: z.array(z.object({
+          kind: z.enum(['mutual_fund', 'bond', 'sbn', 'fr']), symbol: z.string().min(1).max(80), name: z.string().max(120).default(''),
+          side: z.enum(['buy', 'sell']), quantity: z.number().positive(), price: money, date,
+        })).max(2000),
+      }).parse(req.body);
+      return app.portfolio.importTrades(req.userId, sid.parse(req.params).sid, body);
     });
     r.get('/api/v1/spaces/:sid/holdings/:id', async (req) => {
       const p = sid.extend(id.shape).parse(req.params);

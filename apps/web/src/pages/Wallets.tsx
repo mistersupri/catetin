@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Trash2, Wallet } from 'lucide-react';
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import type { WalletType } from '@catetin/core';
 import { Button, Card, EmptyState, ErrorNote, IconTile, Field, Input, Money, MoneyInput, PageHeader, Select, Sheet, Spinner } from '../components/kit';
 import { api } from '../lib/api';
@@ -40,9 +41,11 @@ export function WalletsPage() {
             {wallets.map((w) => (
               <li key={w.id}>
                 <Card className="flex items-center gap-3" data-testid="wallet-row">
-                  <IconTile icon={WALLET_ICON[w.type]!} />
-                  <div className="min-w-0 flex-1"><p className="truncate font-bold">{w.name}</p><p className="text-xs text-muted-foreground">{TYPES[w.type].label}</p></div>
-                  <p className="num font-bold">{formatRupiah(w.balance)}</p>
+                  <Link to={`/dompet/${w.id}`} className="flex min-w-0 flex-1 items-center gap-3 rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/40">
+                    <IconTile icon={WALLET_ICON[w.type]!} />
+                    <div className="min-w-0 flex-1"><p className="truncate font-bold">{w.name}</p><p className="text-xs text-muted-foreground">{TYPES[w.type].label}</p></div>
+                    <p className="num font-bold">{formatRupiah(w.balance)}</p>
+                  </Link>
                   <button aria-label={`Hapus dompet ${w.name}`} onClick={() => remove.mutate(w.id)} className="grid size-9 shrink-0 place-items-center rounded-lg text-muted-foreground hover:hover:bg-destructive/10 hover:text-destructive"><Trash2 size={16} /></button>
                 </Card>
               </li>

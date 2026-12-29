@@ -130,6 +130,11 @@ export interface MarketDataProvider {
   getQuote(kind: AssetKind, symbol: string): Promise<Quote | null>;
 }
 
+export interface FxRateSource {
+  /** Current rates against the Rupiah, or null when unavailable. */
+  rates(): Promise<import('../domain/fx.js').FxRates | null>;
+}
+
 export interface GoldPriceSource {
   /** Antam sell and buyback price per gram, or null when the page cannot be read. */
   antam(): Promise<AntamPrice | null>;
@@ -218,6 +223,7 @@ export interface Deps {
   clock: Clock;
   market: MarketDataProvider;
   gold?: GoldPriceSource;
+  fx?: FxRateSource;
   telegram?: TelegramClient;
   /** Optional: receipt OCR is only available when a scanner is configured. */
   receipts?: ReceiptScanner;

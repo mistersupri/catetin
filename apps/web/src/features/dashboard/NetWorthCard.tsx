@@ -11,10 +11,10 @@ export function NetWorthCard({ assets, debts, walletCount, cashflow }: { assets:
   const owed = assets > 0 ? Math.min(1, debts / assets) : 0;
   const Flow = cashflow >= 0 ? TrendingUp : TrendingDown;
   return (
-    <section aria-label="Kekayaan bersih" data-testid="net-worth-card" className="rounded-3xl bg-gradient-to-br from-blue-200 via-sky-100 to-indigo-100 p-5 text-slate-900 shadow-sm">
+    <Link to="/kekayaan" aria-label="Kekayaan bersih, lihat rinciannya" data-testid="net-worth-card" className="block rounded-3xl bg-gradient-to-br from-blue-200 via-sky-100 to-indigo-100 p-5 text-slate-900 shadow-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/40">
       <div className="flex items-start justify-between gap-3">
         <h2 className="text-base font-bold">Kekayaan bersih</h2>
-        <Link to="/dompet" className="shrink-0 rounded-full bg-white/70 px-3 py-1 text-xs font-bold text-slate-700 outline-none focus-visible:ring-3 focus-visible:ring-ring/40">{walletCount} dompet</Link>
+        <span className="shrink-0 rounded-full bg-white/70 px-3 py-1 text-xs font-bold text-slate-700">{walletCount} dompet</span>
       </div>
       <p className="num mt-2 text-[34px] font-extrabold leading-none tracking-tight" data-testid="net-worth">{privacy.hidden ? 'Rp ••••••' : formatRupiah(net)}</p>
       <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
@@ -33,6 +33,6 @@ export function NetWorthCard({ assets, debts, walletCount, cashflow }: { assets:
         <Flow className="size-4" aria-hidden />
         {privacy.hidden ? '••••' : `${cashflow >= 0 ? '+' : '−'}${formatRupiah(Math.abs(cashflow))}`} <span className="font-medium text-slate-600">arus kas bulan ini</span>
       </p>
-    </section>
+    </Link>
   );
 }
