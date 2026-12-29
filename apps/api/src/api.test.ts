@@ -292,6 +292,20 @@ describe('import from statements', () => {
   });
 });
 
+describe('exchange rates', () => {
+  it('serves labelled rates without a login, and null when the source is down', async () => {
+    const res = await server.inject({ method: 'GET', url: '/api/v1/market/fx' });
+    const body = JSON.parse(res.body);
+    expect(res.statusCode).toBe(200);
+    expect(body.rates.source).toBe('simulated');
+    expect(body.rates.idrPer.IDR).toBe(1);
+    expect(body.rates.idrPer.SAR).toBeGreaterThan(1000);
+    const c = buildContainer(config, { fx: { rates: async () => { throw new Error('down'); } } });
+    const s = buildServer(c, config);
+    expect(JSON.parse((await s.inject({ method: 'GET', url: '/api/v1/market/fx' })).body)).toEqual({ rates: null });
+  });
+});
+
 describe('telegram bot', () => {
   it('links a chat with a one-time code and turns messages into inbox captures', async () => {
     const bot = new SimulatedTelegramClient('catetin_test_bot');

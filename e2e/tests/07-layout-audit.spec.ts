@@ -13,7 +13,10 @@ async function audit(page: Page, label: string) {
       if (r.width === 0 || r.height === 0) continue;
       const style = getComputedStyle(el);
       if (style.position === 'fixed' && el.closest('nav')) continue;
-      if (r.right > vw + 1 || r.left < -1) out.push(`off-screen: <${el.tagName.toLowerCase()}> "${(el.textContent ?? '').trim().slice(0, 30)}" [${Math.round(r.left)}..${Math.round(r.right)}] vw=${vw}`);
+      // cards inside a swipeable rail are meant to extend past the edge; the rail itself is still checked
+      let railed = false;
+      for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) { const ox = getComputedStyle(a).overflowX; if (ox === 'auto' || ox === 'scroll') { railed = true; break; } }
+      if (!railed && (r.right > vw + 1 || r.left < -1)) out.push(`off-screen: <${el.tagName.toLowerCase()}> "${(el.textContent ?? '').trim().slice(0, 30)}" [${Math.round(r.left)}..${Math.round(r.right)}] vw=${vw}`);
       // text overflowing its own box (not intentionally truncated/scrollable)
       if (el.children.length === 0 && el.scrollWidth > el.clientWidth + 1 && style.overflow === 'visible' && style.display !== 'inline') {
         out.push(`text overflows its box: <${el.tagName.toLowerCase()}> "${(el.textContent ?? '').trim().slice(0, 30)}"`);
@@ -29,7 +32,7 @@ async function audit(page: Page, label: string) {
   expect(problems, `${label}: ${problems.join('\n')}`).toEqual([]);
 }
 
-const PAGES = ['/', '/transaksi', '/laporan', '/anggaran', '/investasi', '/pasar', '/dompet', '/tujuan', '/hutang', '/space', '/akun', '/kotak-masuk', '/pengingat', '/pengingat-harian', '/impor', '/beri-kategori', '/integrasi', '/streak', '/kekayaan'];
+const PAGES = ['/', '/transaksi', '/laporan', '/anggaran', '/investasi', '/pasar', '/dompet', '/tujuan', '/hutang', '/space', '/akun', '/kotak-masuk', '/pengingat', '/pengingat-harian', '/impor', '/beri-kategori', '/integrasi', '/streak', '/kekayaan', '/kurs'];
 
 for (const vp of [
   { name: 'mobile-360', width: 360, height: 740 },

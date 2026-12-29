@@ -241,3 +241,22 @@ describe('xlsx reader', () => {
     expect(plan.rows[1]).toMatchObject({ amount: 300000, walletId: 'w-j', toWalletId: 'w-b' });
   });
 });
+
+import { convertCurrency, CURRENCIES } from './fx.js';
+describe('currency conversion', () => {
+  const rates = { idrPer: { IDR: 1, USD: 16000, SAR: 4000, JPY: 100 } };
+  it('converts through the Rupiah in both directions', () => {
+    expect(convertCurrency(100, 'SAR', 'IDR', rates)).toBe(400000);
+    expect(convertCurrency(400000, 'IDR', 'SAR', rates)).toBe(100);
+    expect(convertCurrency(1, 'USD', 'SAR', rates)).toBe(4);
+    expect(convertCurrency(5, 'USD', 'USD', rates)).toBe(5);
+  });
+  it('gives null for an unknown currency or a bad amount', () => {
+    expect(convertCurrency(1, 'XXX', 'IDR', rates)).toBeNull();
+    expect(convertCurrency(Number.NaN, 'USD', 'IDR', rates)).toBeNull();
+  });
+  it('lists Rupiah first and no duplicate codes', () => {
+    expect(CURRENCIES[0]!.code).toBe('IDR');
+    expect(new Set(CURRENCIES.map((c) => c.code)).size).toBe(CURRENCIES.length);
+  });
+});

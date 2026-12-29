@@ -1,8 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
-import { BellRing, ChevronRight, Flame, Inbox, Receipt, TrendingUp } from 'lucide-react';
+import { ArrowLeftRight, Bell, BellRing, ChevronRight, Flame, Inbox, Plus, Receipt, TrendingUp } from 'lucide-react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useAddTransaction } from '../components/Layout';
-import { Button, Card, EmptyState, IconTile, Money, ProgressBar, Spinner, usePrivacy } from '../components/kit';
+import { SpaceSwitcher, useAddTransaction, useAddTransfer } from '../components/Layout';
+import { Avatar, useAvatar } from '../components/Avatar';
+import { AvatarPicker } from '../components/AvatarPicker';
+import { SnapCarousel } from '../components/SnapCarousel';
+import { RateTicker } from '../features/fx/RateTicker';
+import { Button, Card, EmptyState, IconTile, Money, Spinner, usePrivacy } from '../components/kit';
 import { NetWorthCard } from '../features/dashboard/NetWorthCard';
 import { SafeToSpendCard } from '../features/dashboard/SafeToSpendCard';
 import { WalletCarousel } from '../features/dashboard/WalletCarousel';
@@ -30,42 +35,85 @@ export function DashboardPage() {
   const wallets = useQuery({ queryKey: ['wallets', space.id], queryFn: () => api.wallets(space.id) });
   const debts = useQuery({ queryKey: ['debts', space.id], queryFn: () => api.debts(space.id) });
   const add = useAddTransaction();
+  const transfer = useAddTransfer();
+  const [picking, setPicking] = useState(false);
+  const [avatar, setAvatar] = useAvatar(user.id);
   const privacy = usePrivacy();
   if (q.isLoading || !q.data) return <Spinner />;
   const d = q.data;
   const ratio = d.budget.total ? d.budget.spent / d.budget.total : 0;
   const mask = (v: number) => (privacy.hidden ? 'Rp ••••••' : formatRupiah(v));
 
+  const budgetSlide = (
+    <Link to="/anggaran" data-testid="budget-slide" className="glass-dark block h-full rounded-3xl p-5 text-white outline-none focus-visible:ring-2 focus-visible:ring-white/70">
+      <div className="flex items-start justify-between gap-3"><h2 className="text-base font-bold">Anggaran {monthLabel(month).split(' ')[0]}</h2>{d.budget.count > 0 && <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-bold">{Math.round(ratio * 100)}%</span>}</div>
+      {d.budget.count === 0 ? (
+        <p className="mt-3 text-sm text-white/75">Belum ada anggaran. Buat satu supaya tahu saat belanja hampir melewati batas.</p>
+      ) : (
+        <>
+          <p className="num mt-2 text-[28px] font-extrabold leading-none tracking-tight">{mask(d.budget.remaining)}</p>
+          <p className="mt-1 text-sm text-white/70">tersisa dari {mask(d.budget.total)}</p>
+          <div className="mt-4 h-2 overflow-hidden rounded-full bg-white/20" role="progressbar" aria-label="Pemakaian anggaran" aria-valuenow={Math.round(Math.min(1, ratio) * 100)} aria-valuemin={0} aria-valuemax={100}>
+            <div className={`h-full rounded-full ${ratio > 1 ? 'bg-rose-400' : ratio >= 0.8 ? 'bg-amber-300' : 'bg-sky-300'}`} style={{ width: `${Math.min(100, ratio * 100)}%` }} />
+          </div>
+          {d.budget.overCount > 0 && <p className="mt-2 text-xs font-semibold text-rose-200">{d.budget.overCount} kategori melebihi batas</p>}
+        </>
+      )}
+    </Link>
+  );
+
   return (
-    <div className="space-y-5">
-      <section aria-label="Pengeluaran bulan ini">
-        <div className="flex items-center justify-between text-sm text-muted-foreground">
-          <p>Hai {user.name.split(' ')[0]} · pengeluaran {monthLabel(month).split(' ')[0]}</p>
-          <button onClick={privacy.toggle} aria-label={privacy.hidden ? 'Tampilkan nominal' : 'Sembunyikan nominal'} className="grid size-9 shrink-0 place-items-center rounded-full outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/40">
-            <privacy.Icon className="size-5" aria-hidden />
+    <div>
+      <section aria-label="Ringkasan" className="hero-bg relative -mx-5 overflow-hidden rounded-b-[2rem] px-5 pb-6 pt-safe text-white md:mx-0 md:mt-4 md:rounded-[2rem]">
+        <div className="flex items-center gap-2.5">
+          <button onClick={() => setPicking(true)} aria-label="Ganti avatar" data-testid="avatar-button" className="rounded-full outline-none ring-2 ring-white/70 transition active:scale-95 focus-visible:ring-4"><Avatar id={avatar} className="size-11" /></button>
+          <Link to="/streak" data-testid="streak" title="Hari berturut-turut kamu mencatat" className="glass-dark inline-flex h-11 items-center gap-1.5 rounded-full px-3.5 text-sm font-bold outline-none focus-visible:ring-2 focus-visible:ring-white/70">
+            <Flame className="size-4 text-amber-300" aria-hidden />{d.streak} hari
+          </Link>
+          <span className="flex-1" />
+          <Link to="/kurs" aria-label="Konversi mata uang" className="glass-dark grid size-11 place-items-center rounded-full outline-none transition active:scale-90 focus-visible:ring-2 focus-visible:ring-white/70"><ArrowLeftRight className="size-5" aria-hidden /></Link>
+          <Link to="/kotak-masuk" aria-label={inbox.data?.pending ? `Kotak masuk, ${inbox.data.pending} baru` : 'Kotak masuk'} className="glass-dark relative grid size-11 place-items-center rounded-full outline-none transition active:scale-90 focus-visible:ring-2 focus-visible:ring-white/70">
+            <Bell className="size-5" aria-hidden />
+            {!!inbox.data?.pending && <span className="absolute -right-1 -top-1 grid min-w-5 place-items-center rounded-full bg-rose-500 px-1 text-[11px] font-bold leading-5 ring-2 ring-[#123a9e]">{inbox.data.pending}</span>}
+          </Link>
+        </div>
+
+        <RateTicker className="-mx-5 mt-4 px-5" />
+
+        <div className="mt-5 flex items-center justify-between gap-3">
+          <p className="text-sm text-white/75">Hai {user.name.split(' ')[0]} · pengeluaran {monthLabel(month).split(' ')[0]}</p>
+          <button onClick={privacy.toggle} aria-label={privacy.hidden ? 'Tampilkan nominal' : 'Sembunyikan nominal'} className="glass-dark grid size-9 shrink-0 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-white/70">
+            <privacy.Icon className="size-[18px]" aria-hidden />
           </button>
         </div>
-        <div className="mt-1 flex items-start justify-between gap-3">
-          <p className="num text-[40px] font-extrabold leading-none tracking-tight" data-testid="month-expense">{mask(d.expense)}</p>
-          <Link to="/streak" data-testid="streak" title="Hari berturut-turut kamu mencatat" className="mt-1 inline-flex shrink-0 items-center gap-1.5 rounded-full bg-muted px-3 py-1.5 text-sm font-bold text-warning outline-none focus-visible:ring-3 focus-visible:ring-ring/40">
-            <Flame className="size-4" aria-hidden />{d.streak} hari
+        <p className="num mt-1 text-[42px] font-extrabold leading-none tracking-tight" data-testid="month-expense">{mask(d.expense)}</p>
+        <SpaceSwitcher dark className="mt-3 w-44" />
+
+        <div className="glass-dark mt-4 grid grid-cols-3 gap-2 rounded-3xl p-3.5 text-sm">
+          <Link to="/transaksi" className="-m-1.5 rounded-2xl p-1.5 outline-none hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white/70"><p className="text-white/65">Hari ini</p><p className="num mt-0.5 font-bold" data-testid="today-expense">{mask(d.todayExpense)}</p></Link>
+          <Link to="/dompet" className="-m-1.5 rounded-2xl p-1.5 outline-none hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white/70"><p className="text-white/65">Total saldo</p><p className="num mt-0.5 font-bold" data-testid="total-balance">{mask(d.totalBalance)}</p></Link>
+          <Link to="/anggaran" className="-m-1.5 rounded-2xl p-1.5 outline-none hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white/70">
+            <p className="text-white/65">Sisa anggaran</p>
+            {d.budget.count === 0 ? <span className="mt-0.5 block font-bold text-sky-200">Buat</span> : <p className="num mt-0.5 font-bold">{mask(d.budget.remaining)}</p>}
           </Link>
         </div>
-        <div className="mt-4 grid grid-cols-3 gap-2 rounded-2xl bg-muted p-3.5 text-sm">
-          <Link to="/transaksi" className="-m-1.5 rounded-xl p-1.5 outline-none hover:bg-background/60 focus-visible:ring-3 focus-visible:ring-ring/40"><p className="text-muted-foreground">Hari ini</p><p className="num mt-0.5 font-bold" data-testid="today-expense">{mask(d.todayExpense)}</p></Link>
-          <Link to="/dompet" className="-m-1.5 rounded-xl p-1.5 outline-none hover:bg-background/60 focus-visible:ring-3 focus-visible:ring-ring/40"><p className="text-muted-foreground">Total saldo</p><p className="num mt-0.5 font-bold" data-testid="total-balance">{mask(d.totalBalance)}</p></Link>
-          <Link to="/anggaran" className="-m-1.5 rounded-xl p-1.5 outline-none hover:bg-background/60 focus-visible:ring-3 focus-visible:ring-ring/40">
-            <p className="text-muted-foreground">Sisa anggaran</p>
-            {d.budget.count === 0
-              ? <span className="mt-0.5 block font-bold text-primary">Buat</span>
-              : <p className="num mt-0.5 font-bold">{mask(d.budget.remaining)}</p>}
-          </Link>
+
+        <div className="mt-4 grid grid-cols-2 gap-3">
+          <button onClick={add} className="flex min-h-12 items-center justify-center gap-2 rounded-full bg-white font-bold text-[#0b2a6f] shadow-lg shadow-black/20 outline-none transition active:scale-95 focus-visible:ring-4 focus-visible:ring-white/50"><Plus className="size-5" aria-hidden />Catat</button>
+          <button onClick={transfer} className="glass-dark flex min-h-12 items-center justify-center gap-2 rounded-full font-bold outline-none transition active:scale-95 focus-visible:ring-2 focus-visible:ring-white/70"><ArrowLeftRight className="size-5" aria-hidden />Transfer</button>
+        </div>
+
+        <div className="mt-5">
+          <SnapCarousel label="Ringkasan keuangan" dark testId="summary-carousel">
+            {budgetSlide}
+            <NetWorthCard assets={d.netWorth} debts={debts.data?.totalHutang ?? 0} walletCount={wallets.data?.wallets.length ?? 0} cashflow={d.income - d.expense} />
+            <SafeToSpendCard balance={d.totalBalance} reminders={reminders.data?.items ?? []} />
+          </SnapCarousel>
         </div>
       </section>
 
-      <NetWorthCard assets={d.netWorth} debts={debts.data?.totalHutang ?? 0} walletCount={wallets.data?.wallets.length ?? 0} cashflow={d.income - d.expense} />
+      <div className="space-y-5 pt-5">
       <WalletCarousel wallets={wallets.data?.wallets ?? []} />
-      <SafeToSpendCard balance={d.totalBalance} reminders={reminders.data?.items ?? []} />
 
       {!!inbox.data?.pending && (
         <Link to="/kotak-masuk" data-testid="inbox-card" className="flex items-center gap-3 rounded-2xl bg-secondary px-4 py-3 text-secondary-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/40">
@@ -101,19 +149,6 @@ export function DashboardPage() {
       </div>
 
       <Card>
-        <SectionHead title="Anggaran bulan ini" to="/anggaran" cta="Kelola" />
-        {d.budget.count === 0 ? (
-          <p className="text-sm text-muted-foreground">Belum ada anggaran. <Link to="/anggaran" className="font-bold text-primary">Buat anggaran</Link> agar tahu saat belanja hampir melewati batas.</p>
-        ) : (
-          <>
-            <div className="mb-2 flex justify-between text-sm"><span className="num">{formatRupiah(d.budget.spent)} <span className="text-muted-foreground">dari {formatRupiah(d.budget.total)}</span></span><span className="font-bold">{Math.round(ratio * 100)}%</span></div>
-            <ProgressBar ratio={ratio} level={ratio > 1 ? 'over' : ratio >= 0.8 ? 'warning' : 'ok'} label="Pemakaian anggaran" />
-            {d.budget.overCount > 0 && <p className="mt-2 text-sm font-semibold text-expense">{d.budget.overCount} kategori melebihi batas</p>}
-          </>
-        )}
-      </Card>
-
-      <Card>
         <SectionHead title="Investasi" to="/investasi" cta="Portofolio" />
         {d.portfolio.count === 0 ? (
           <div className="flex items-center gap-3">
@@ -143,6 +178,8 @@ export function DashboardPage() {
           <ul className="divide-y">{d.recent.map((t) => <TransactionRow key={t.id} tx={t} />)}</ul>
         )}
       </Card>
+      </div>
+      <AvatarPicker open={picking} onClose={() => setPicking(false)} value={avatar} onPick={setAvatar} />
     </div>
   );
 }

@@ -8,6 +8,7 @@ import { telegramUseCases } from './telegram.js';
 import { gmailUseCases } from './gmail.js';
 import { goalUseCases } from './goals.js';
 import { marketUseCases } from './market.js';
+import { fxUseCases } from './fx.js';
 import { portfolioUseCases } from './portfolio.js';
 import { receiptUseCases } from './receipts.js';
 import { reportUseCases } from './reports.js';
@@ -31,6 +32,7 @@ export function createApplication(deps: Deps) {
     telegram: telegramUseCases(deps),
     portfolio: portfolioUseCases(deps),
     market: marketUseCases(deps),
+    fx: fxUseCases(deps),
     receipts: receiptUseCases(deps),
     reports: reportUseCases(deps),
   };

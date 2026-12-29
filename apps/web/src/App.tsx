@@ -21,6 +21,7 @@ import { TransactionsPage } from './pages/Transactions';
 import { WalletsPage } from './pages/Wallets';
 import { WalletDetailPage } from './pages/WalletDetail';
 import { NetWorthPage } from './pages/NetWorth';
+import { ConverterPage } from './pages/Converter';
 import { StreakPage } from './pages/Streak';
 
 export function App() {
@@ -51,6 +52,7 @@ export function App() {
         <Route path="dompet" element={<WalletsPage />} />
         <Route path="dompet/:id" element={<WalletDetailPage />} />
         <Route path="kekayaan" element={<NetWorthPage />} />
+        <Route path="kurs" element={<ConverterPage />} />
         <Route path="streak" element={<StreakPage />} />
         <Route path="tujuan" element={<GoalsPage />} />
         <Route path="hutang" element={<DebtsPage />} />

@@ -23,3 +23,4 @@ export * from './domain/importPlan.js';
 export * from './domain/xlsx.js';
 export type { TelegramUpdate } from './application/telegram.js';
 export * from './domain/safeToSpend.js';
+export * from './domain/fx.js';
