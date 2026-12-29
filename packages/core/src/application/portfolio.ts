@@ -49,7 +49,7 @@ export function portfolioUseCases(d: Deps) {
     id: d.ids.next(), holdingId: h.id, side, quantity, price, date, createdBy: userId,
   });
 
-  return {
+  const uc = {
     async get(userId: string, spaceId: string) {
       await requireMember(d, spaceId, userId);
       return buildPortfolio(d, spaceId);
@@ -117,5 +117,62 @@ export function portfolioUseCases(d: Deps) {
       await load(spaceId, id);
       await d.holdings.delete(id);
     },
+
+    /**
+     * Brings in trades read from a platform statement (e.g. Bibit). Safe to repeat: a trade with the same day, side,
+     * units and price is skipped. A sale whose purchase is not in the data (it happened before the statement starts)
+     * is skipped and reported, never invented.
+     */
+    async importTrades(userId: string, spaceId: string, input: { trades: ImportTradeInput[] }) {
+      await requireMember(d, spaceId, userId);
+      if (input.trades.length === 0) throw validation('Tidak ada transaksi untuk diimpor');
+      if (input.trades.length > 2000) throw validation('Maksimal 2.000 transaksi sekali impor');
+      const ordered = [...input.trades].sort((a, b) => a.date.localeCompare(b.date) || (a.side === b.side ? 0 : a.side === 'buy' ? -1 : 1));
+      const result = { added: 0, duplicates: 0, skipped: [] as Array<{ name: string; date: string; side: 'buy' | 'sell'; reason: string }> };
+      for (const t of ordered) {
+        if (!['mutual_fund', 'bond', 'sbn', 'fr'].includes(t.kind)) throw validation('Jenis aset tidak didukung untuk impor');
+        assertPositive(t.quantity, 'Jumlah');
+        assertPositiveInt(t.price, 'Harga');
+        assertDate(t.date);
+        const symbol = t.symbol.trim().toUpperCase();
+        const existing = await d.holdings.findBySymbol(spaceId, t.kind, symbol);
+        if (existing) {
+          const trades = await d.holdings.listTrades(existing.id);
+          if (trades.some((x) => x.date === t.date && x.side === t.side && Math.abs(x.quantity - t.quantity) < 1e-6 && x.price === t.price)) { result.duplicates++; continue; }
+        }
+        if (t.side === 'buy') {
+          await uc.buy(userId, spaceId, { kind: t.kind, symbol, name: t.name, quantity: t.quantity, price: t.price, date: t.date });
+          result.added++;
+          continue;
+        }
+        if (!existing) { result.skipped.push({ name: t.name, date: t.date, side: 'sell', reason: 'Pembeliannya tidak ada di data ini (sebelum periode berkas). Tambahkan posisi awalnya dulu lewat Investasi, lalu impor ulang.' }); continue; }
+        const qty = t.quantity > existing.quantity && t.quantity - existing.quantity < 0.001 ? existing.quantity : t.quantity; // 4-decimal unit rounding
+        if (qty > existing.quantity + 1e-9) { result.skipped.push({ name: t.name, date: t.date, side: 'sell', reason: 'Jumlah unit yang dijual lebih besar dari yang tercatat dimiliki.' }); continue; }
+        await uc.sell(userId, spaceId, existing.id, { quantity: qty, price: t.price, date: t.date });
+        result.added++;
+      }
+      // Funds have no live price: show the latest NAV seen in the statement, marked as manual, until the user updates it.
+      const latest = new Map<string, ImportTradeInput>();
+      for (const t of ordered) { const k = `${t.kind}|${t.symbol.trim().toUpperCase()}`; const cur = latest.get(k); if (!cur || t.date >= cur.date) latest.set(k, t); }
+      for (const t of latest.values()) {
+        const h = await d.holdings.findBySymbol(spaceId, t.kind, t.symbol.trim().toUpperCase());
+        if (!h) continue;
+        const newest = (await d.holdings.listTrades(h.id)).reduce((m, x) => (x.date > m ? x.date : m), '');
+        if (t.date >= newest) await d.holdings.update({ ...h, manualPrice: t.price, manualPriceAt: `${t.date}T00:00:00.000Z` });
+      }
+      return result;
+    },
   };
+  return uc;
+}
+
+export interface ImportTradeInput {
+  kind: 'mutual_fund' | 'bond' | 'sbn' | 'fr';
+  symbol: string;
+  name: string;
+  side: 'buy' | 'sell';
+  quantity: number;
+  /** Whole Rupiah per unit (NAV rounded). */
+  price: number;
+  date: string;
 }

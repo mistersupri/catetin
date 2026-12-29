@@ -223,6 +223,75 @@ describe('import and categorising', () => {
   });
 });
 
+describe('import from statements', () => {
+  it('imports per-row wallets, transfers and categories, and the same rows twice only once', async () => {
+    const { token, personal } = await signup('Cici');
+    const base = `/api/v1/spaces/${personal}`;
+    const a = (await call('GET', `${base}/wallets`, token)).body.wallets[0].id as string;
+    const b = (await call('POST', `${base}/wallets`, token, { name: 'Jago', type: 'bank', initialBalance: 0 })).body.wallet.id as string;
+    const cats = (await call('GET', `${base}/categories`, token)).body.categories as any[];
+    const food = cats.find((c) => c.type === 'expense'), salary = cats.find((c) => c.type === 'income');
+    const rows = [
+      { date: '2026-03-01', type: 'income', amount: 5_000_000, note: 'Gaji', walletId: a, categoryId: salary.id },
+      { date: '2026-03-02', type: 'transfer', amount: 1_000_000, note: 'Ke Jago', walletId: a, toWalletId: b },
+      { date: '2026-03-03', type: 'expense', amount: 20_000, note: 'Kopi', walletId: b, categoryId: food.id },
+    ];
+    expect((await call('POST', `${base}/transactions/import`, token, { rows })).body).toEqual({ added: 3, duplicates: 0 });
+    // the same payment worded differently still counts once
+    expect((await call('POST', `${base}/transactions/import`, token, { rows: rows.map((r) => ({ ...r, note: r.note + ' lagi' })) })).body).toEqual({ added: 0, duplicates: 3 });
+    const wallets = (await call('GET', `${base}/wallets`, token)).body.wallets as any[];
+    expect(wallets.find((w) => w.id === a).balance).toBe(4_000_000);
+    expect(wallets.find((w) => w.id === b).balance).toBe(980_000);
+    const list = (await call('GET', `${base}/transactions?walletId=${b}`, token)).body.transactions as any[];
+    expect(list.map((t) => t.type).sort()).toEqual(['expense', 'transfer']);
+    expect((await call('GET', `${base}/transactions/uncategorized`, token)).body.count).toBe(0);
+
+    const bad = (r: object) => call('POST', `${base}/transactions/import`, token, { rows: [{ date: '2026-03-05', type: 'expense', amount: 1000, note: '', walletId: a, ...r }] });
+    expect((await bad({ type: 'transfer', toWalletId: a })).status).toBe(400); // same wallet
+    expect((await bad({ type: 'transfer' })).status).toBe(400); // no destination
+    expect((await bad({ categoryId: salary.id })).status).toBe(400); // income category on an expense
+    expect((await bad({ walletId: undefined })).status).toBe(400); // no wallet at all
+    const other = await signup('Dodi');
+    const foreign = (await call('GET', `/api/v1/spaces/${other.personal}/wallets`, other.token)).body.wallets[0].id;
+    expect((await bad({ walletId: foreign })).status).toBe(400); // wallet of another space
+  });
+
+  it('creates a category once per name and kind', async () => {
+    const { token, personal } = await signup('Eka');
+    const base = `/api/v1/spaces/${personal}`;
+    const r1 = await call('POST', `${base}/categories`, token, { name: '  Bensin  ', type: 'expense' });
+    expect(r1.status).toBe(201);
+    const r2 = await call('POST', `${base}/categories`, token, { name: 'bensin', type: 'expense' });
+    expect(r2.body.category.id).toBe(r1.body.category.id);
+    expect((await call('POST', `${base}/categories`, token, { name: 'Bensin', type: 'income' })).body.category.id).not.toBe(r1.body.category.id);
+    expect((await call('POST', `${base}/categories`, token, { name: '', type: 'expense' })).status).toBe(400);
+    expect(((await call('GET', `${base}/categories`, token)).body.categories as any[]).filter((c) => c.name === 'Bensin')).toHaveLength(2);
+  });
+
+  it('imports fund trades once, applies units and skips a sale without a purchase', async () => {
+    const { token, personal } = await signup('Fani');
+    const base = `/api/v1/spaces/${personal}`;
+    const fund = { kind: 'mutual_fund', symbol: 'FUND CONTOH', name: 'Fund Contoh' };
+    const trades = [
+      { ...fund, side: 'buy', quantity: 1000.5, price: 1500, date: '2026-01-15' },
+      { ...fund, side: 'sell', quantity: 500.25, price: 1510, date: '2026-02-20' },
+      { kind: 'mutual_fund', symbol: 'DANA LAMA', name: 'Dana Lama', side: 'sell', quantity: 10, price: 1000, date: '2026-02-21' },
+    ];
+    const first = (await call('POST', `${base}/holdings/import`, token, { trades })).body;
+    expect(first).toMatchObject({ added: 2, duplicates: 0 });
+    expect(first.skipped).toHaveLength(1);
+    expect(first.skipped[0]).toMatchObject({ name: 'Dana Lama', side: 'sell' });
+    const again = (await call('POST', `${base}/holdings/import`, token, { trades })).body;
+    expect(again).toMatchObject({ added: 0, duplicates: 2 });
+    const pf = (await call('GET', `${base}/portfolio`, token)).body;
+    expect(pf.holdings).toHaveLength(1);
+    expect(pf.holdings[0]).toMatchObject({ symbol: 'FUND CONTOH', quantity: 500.25 });
+    expect(pf.holdings[0].price).toBe(1510); // latest NAV from the statement, flagged manual
+    expect((await call('POST', `${base}/holdings/import`, token, { trades: [] })).status).toBe(400);
+    expect((await call('POST', `${base}/holdings/import`, token, { trades: [{ ...fund, kind: 'stock', side: 'buy', quantity: 1, price: 1, date: '2026-01-01' }] })).status).toBe(400);
+  });
+});
+
 describe('telegram bot', () => {
   it('links a chat with a one-time code and turns messages into inbox captures', async () => {
     const bot = new SimulatedTelegramClient('catetin_test_bot');

@@ -1,5 +1,5 @@
 import type {
-  AntamPrice, AssetKind, ImportDraft, BudgetRollover, ReminderItem, ReminderKind, ReminderRepeat, BudgetStatus, Category, GlobalGold, Instrument, Debt, DebtKind, Goal, HoldingTrade, HoldingView, MemberView, Portfolio, PublicUser, Quote,
+  AntamPrice, AssetKind, ImportRowInput, ImportTradeInput, BudgetRollover, ReminderItem, ReminderKind, ReminderRepeat, BudgetStatus, Category, GlobalGold, Instrument, Debt, DebtKind, Goal, HoldingTrade, HoldingView, MemberView, Portfolio, PublicUser, Quote,
   CaptureStatus, CaptureView, IngestResult, ScannedReceipt, Space, TransactionType, TransactionView, WalletType, WalletView,
 } from '@catetin/core';
 
@@ -123,7 +123,9 @@ export const api = {
   scanReceipt: (id: string, image: { mimeType: string; image: string }) => post<{ receipt: ScannedReceipt }>(`${s(id)}/receipts/scan`, image),
   uncategorized: (id: string) => get<{ count: number; total: number; items: TransactionView[] }>(`${s(id)}/transactions/uncategorized`),
   setCategory: (id: string, tid: string, categoryId: string) => put<{ ok: true }>(`${s(id)}/transactions/${tid}/category`, { categoryId }),
-  importRows: (id: string, b: { walletId: string; rows: ImportDraft[] }) => post<{ added: number; duplicates: number }>(`${s(id)}/transactions/import`, b),
+  importTrades: (id: string, b: { trades: ImportTradeInput[] }) => post<{ added: number; duplicates: number; skipped: Array<{ name: string; date: string; side: 'buy' | 'sell'; reason: string }> }>(`${s(id)}/holdings/import`, b),
+  importRows: (id: string, b: { walletId?: string; rows: ImportRowInput[] }) => post<{ added: number; duplicates: number }>(`${s(id)}/transactions/import`, b),
+  createCategory: (id: string, b: { name: string; type: 'income' | 'expense' }) => post<{ category: Category }>(`${s(id)}/categories`, b),
   categories: (id: string) => get<{ categories: Category[] }>(`${s(id)}/categories`),
 
   transactions: (id: string, q: { month?: string; type?: string; walletId?: string; limit?: number } = {}) => {

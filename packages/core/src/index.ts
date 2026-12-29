@@ -11,12 +11,15 @@ export type { CaptureDraft, CaptureView, IngestResult } from './application/capt
 export { readEmailByRules, senderName } from './application/gmail.js';
 export type { ScannedReceipt } from './application/receipts.js';
 export { createApplication, type Application } from './application/index.js';
-export type { TransactionView, RecordTransactionInput } from './application/transactions.js';
-export type { OpenPositionInput } from './application/portfolio.js';
+export type { TransactionView, RecordTransactionInput, ImportRowInput } from './application/transactions.js';
+export type { OpenPositionInput, ImportTradeInput } from './application/portfolio.js';
 export * from './domain/quickEntry.js';
 export * from './domain/instruments.js';
 export * from './domain/reminders.js';
 export * from './domain/calc.js';
 export * from './domain/csvImport.js';
+export * from './domain/statements.js';
+export * from './domain/importPlan.js';
+export * from './domain/xlsx.js';
 export type { TelegramUpdate } from './application/telegram.js';
 export * from './domain/safeToSpend.js';
