@@ -11,6 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
 import { formatRupiah } from '../lib/format';
+import { widgetChanged } from '../lib/homeWidget';
 
 export { Button } from '@/components/ui/button';
 export { Card } from '@/components/ui/card';
@@ -224,7 +225,7 @@ export function MonthNav({ label, onPrev, onNext, nextDisabled }: { label: strin
 /** Hide/show amounts, persisted: a privacy toggle for the hero number. */
 export function usePrivacy() {
   const [hidden, setHidden] = useState(() => localStorage.getItem('catetin.hide') === '1');
-  const toggle = () => setHidden((h) => { localStorage.setItem('catetin.hide', h ? '0' : '1'); return !h; });
+  const toggle = () => setHidden((h) => { localStorage.setItem('catetin.hide', h ? '0' : '1'); queueMicrotask(widgetChanged); return !h; });
   return { hidden, toggle, Icon: hidden ? EyeOff : Eye };
 }
 

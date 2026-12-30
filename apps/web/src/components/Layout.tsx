@@ -1,12 +1,13 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeftRight, ChartColumn, ChartPie, HandCoins, House, Inbox, LayoutGrid, LineChart, Plus, ReceiptText, Target, TrendingUp, UserRound, Users, Wallet } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import type { QuickEntry } from '@catetin/core';
 import { AddTransactionSheet } from '../features/transactions/AddTransactionSheet';
 import { CaptureChooser, OfflineNotice, type CaptureMode } from '../features/transactions/CaptureChooser';
 import { useNotificationSync } from '../lib/captureSync';
+import { useHomeWidgetSync, useWidgetLinks } from '../lib/homeWidget';
 import { useInboxAlerts } from '../lib/inboxAlerts';
 import { ReceiptSheet } from '../features/transactions/ReceiptSheet';
 import { QuickEntrySheet } from '../features/transactions/QuickEntrySheet';
@@ -77,6 +78,10 @@ export function Layout() {
   // Keep what the entry form needs in cache so recording keeps working offline.
   useNotificationSync(space.id);
   useInboxAlerts(space.id);
+  useHomeWidgetSync(space.id);
+  const openChooser = useCallback(() => setStep('choose'), []);
+  const goHome = useCallback(() => nav('/'), [nav]);
+  useWidgetLinks(openChooser, goHome);
   const counts = useQuery({ queryKey: ['capture-counts', space.id], queryFn: () => api.captureCounts(space.id), refetchInterval: 60_000 });
   useQuery({ queryKey: ['wallets', space.id], queryFn: () => api.wallets(space.id) });
   useQuery({ queryKey: ['categories', space.id], queryFn: () => api.categories(space.id) });

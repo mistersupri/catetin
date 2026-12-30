@@ -75,6 +75,8 @@ export async function asAndroid(page: Page, opts: { listenerEnabled: boolean; it
       ],
       calls: [] as string[],
       scheduled: [] as Array<{ id: number; title: string; body: string }>,
+      widget: null as null | { balance: number; todayExpense: number; budgetRemaining: number | null; showAmounts: boolean },
+      widgetPlaced: 2,
     };
     (window as unknown as { __native: typeof state }).__native = state;
     // `androidBridge` makes Capacitor report the android platform; nativePromise/nativeCallback are what
@@ -92,6 +94,12 @@ export async function asAndroid(page: Page, opts: { listenerEnabled: boolean; it
           if (method === 'schedule') state.scheduled.push(...(options as unknown as { notifications: Array<{ id: number; title: string; body: string }> }).notifications);
           return { notifications: [] };
         }
+        if (plugin === 'HomeWidget') {
+          if (method === 'update') state.widget = options as unknown as typeof state.widget;
+          if (method === 'clear') state.widget = null;
+          if (method === 'status') return { placed: state.widgetPlaced };
+          return {};
+        }
         if (plugin !== 'NotificationCapture') return {};
         if (method === 'status') return { enabled: state.enabled, lastSeenAt: state.items.length ? Date.now() : 0, lastCapturedAt: state.items.length ? Date.now() : 0, alerts: (state as unknown as { alerts?: boolean }).alerts ?? false };
         if (method === 'pending') return { items: state.items };
@@ -103,6 +111,7 @@ export async function asAndroid(page: Page, opts: { listenerEnabled: boolean; it
       nativeCallback: () => 'listener-id',
       PluginHeaders: [
         { name: 'NotificationCapture', methods: ['status', 'openSettings', 'pending', 'dismiss', 'setAlerts'].map((name) => ({ name, rtype: 'promise' })) },
+        { name: 'HomeWidget', methods: ['update', 'clear', 'status'].map((name) => ({ name, rtype: 'promise' })) },
         { name: 'LocalNotifications', methods: ['requestPermissions', 'checkPermissions', 'getPending', 'cancel', 'schedule'].map((name) => ({ name, rtype: 'promise' })) },
         { name: 'App', methods: [{ name: 'addListener' }, { name: 'exitApp', rtype: 'promise' }] },
         { name: 'Browser', methods: [{ name: 'open', rtype: 'promise' }] },
