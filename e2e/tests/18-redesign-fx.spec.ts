@@ -81,3 +81,15 @@ test('konversi mata uang', async ({ page }) => {
   await expect(page).toHaveURL(/dari=SAR/);
   await expect(page.getByTestId('fx-rate')).toContainText('1 SAR =');
 });
+
+test('konversi: angka besar tetap muat, tidak terpotong', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await register(page, 'Zaki');
+  await page.goto('/kurs');
+  await page.getByTestId('fx-amount').fill('69999999');
+  const r = page.getByTestId('fx-result');
+  await expect(r).toContainText('Rp 1.119.999.984.000,00');
+  const clipped = await r.evaluate((el) => el.scrollWidth > el.clientWidth + 1 || getComputedStyle(el).textOverflow === 'ellipsis');
+  expect(clipped).toBe(false);
+  await shot(page, '64-konversi-angka-besar');
+});
