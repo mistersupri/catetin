@@ -24,6 +24,9 @@ function parseAmount(s: string): number {
   return Number(`${whole}.${frac}`) || 0;
 }
 
+/** Shrinks a big number so it always fits on one line instead of being cut off. */
+const fitSize = (text: string) => (text.length > 20 ? 'text-[22px]' : text.length > 17 ? 'text-[26px]' : text.length > 14 ? 'text-[31px]' : text.length > 11 ? 'text-[36px]' : 'text-[44px]');
+
 const Flag = ({ code, dark }: { code: string; dark?: boolean }) => (
   <span aria-hidden className={cx('grid size-10 shrink-0 place-items-center rounded-full text-[11px] font-extrabold tracking-tight ring-2', dark ? 'bg-white/15 text-white ring-white/20' : 'bg-[#dbe8ff] text-[#0b2a6f] ring-white/80')}>{code}</span>
 );
@@ -100,7 +103,7 @@ export function ConverterPage() {
             <span className="text-2xl font-extrabold opacity-60">{from}</span>
             <input
               aria-label="Jumlah yang dikonversi" inputMode="decimal" value={text} onChange={(e) => setText(e.target.value)} data-testid="fx-amount"
-              className="num w-full min-w-0 bg-transparent text-right text-[44px] font-extrabold leading-none tracking-tight outline-none placeholder:opacity-40"
+              className={cx('num w-full min-w-0 bg-transparent text-right font-extrabold leading-none tracking-tight outline-none placeholder:opacity-40', fitSize(text))}
               placeholder="0"
             />
           </div>
@@ -112,9 +115,10 @@ export function ConverterPage() {
           <p className="text-sm font-semibold text-white/60">Kamu terima</p>
           <div className="my-3 border-t border-dashed border-white/20" />
           {chip(to, true, 'to')}
-          <p className="num mt-3 truncate text-right text-[40px] font-extrabold leading-none tracking-tight" data-testid="fx-result" aria-live="polite">
-            {result === null ? '–' : `${to === 'IDR' ? 'Rp ' : `${to} `}${fmt(result, to)}`}
-          </p>
+          {(() => {
+            const shown = result === null ? '–' : `${to === 'IDR' ? 'Rp ' : `${to} `}${fmt(result, to)}`;
+            return <p className={cx('num mt-3 break-words text-right font-extrabold leading-tight tracking-tight', fitSize(shown))} data-testid="fx-result" aria-live="polite">{shown}</p>;
+          })()}
         </div>
       </section>
 
