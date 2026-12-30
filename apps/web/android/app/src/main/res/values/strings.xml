@@ -4,4 +4,6 @@
     <string name="title_activity_main">Catetin</string>
     <string name="package_name">id.catetin.app</string>
     <string name="custom_url_scheme">id.catetin.app</string>
+    <string name="widget_summary_desc">Saldo, pengeluaran hari ini, dan sisa anggaran</string>
+    <string name="widget_quick_desc">Satu ketukan untuk mencatat transaksi</string>
 </resources>

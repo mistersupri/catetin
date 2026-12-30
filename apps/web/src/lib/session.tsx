@@ -1,3 +1,4 @@
+import { clearWidgets } from './homeWidget';
 import { QueryClient, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { PublicUser } from '@catetin/core';
@@ -33,6 +34,7 @@ export function SessionProvider({ children, onLoggedOut, loading, signedOut }: {
 
   const logout = useCallback(() => {
     tokenStore.clear();
+    clearWidgets(); // the home screen must not keep showing this person's numbers
     setHasToken(false);
     qc.clear();
     onLoggedOut();
