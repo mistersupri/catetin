@@ -90,8 +90,9 @@ test('kalkulator nominal: hitung di keypad lalu pakai hasilnya', async ({ page }
   const dlg = page.getByRole('dialog', { name: 'Tujuan baru' });
   await dlg.getByRole('button', { name: 'Lainnya' }).click();
   await dlg.getByRole('button', { name: /Tambah sendiri/ }).click();
-  await dlg.getByRole('button', { name: 'Kalkulator', exact: true }).click();
-  const pad = dlg.getByRole('group', { name: 'Kalkulator nominal' });
+  // tapping the amount field opens the on-screen number pad (the phone keyboard stays closed)
+  await dlg.getByLabel('Target nominal').click();
+  const pad = dlg.getByRole('group', { name: 'Papan angka' });
   await pad.getByRole('button', { name: '5', exact: true }).click();
   await pad.getByRole('button', { name: '000', exact: true }).click();
   await pad.getByRole('button', { name: 'Tambah' }).click();

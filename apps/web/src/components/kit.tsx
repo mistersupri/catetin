@@ -67,7 +67,7 @@ function Keypad({ value, onDone }: { value: number; onDone(n: number | null): vo
   };
   const shown = expr.replace(/\d+/g, (n) => new Intl.NumberFormat('id-ID').format(Number(n)));
   return (
-    <div className="mt-3 rounded-2xl bg-muted p-2.5" role="group" aria-label="Kalkulator nominal">
+    <div className="mt-3 rounded-2xl bg-muted p-2.5" role="group" aria-label="Papan angka">
       <p className="num mb-2 min-h-6 truncate px-1.5 text-right text-sm text-muted-foreground" aria-live="polite" data-testid="calc-expression">{shown || 'Ketik angka'}{result !== null && /[+−×÷]/.test(expr) ? ` = ${new Intl.NumberFormat('id-ID').format(result)}` : ''}</p>
       <div className="grid grid-cols-4 gap-1.5">
         {KEYS.map((x) => (
@@ -93,20 +93,23 @@ export function MoneyInput({ value, onChange, id, large, ...rest }: {
         <div className="flex items-baseline gap-2 border-b border-input pb-2 focus-within:border-primary">
           <span className={cn('text-4xl font-extrabold', value ? 'text-foreground' : 'text-muted-foreground/50')} aria-hidden>Rp</span>
           <input
-            {...rest} id={id} inputMode="numeric" autoComplete="off" value={text} placeholder="0"
-            onChange={(e) => onChange(parse(e.target.value))}
+            {...rest} id={id} inputMode="none" autoComplete="off" value={text} placeholder="0"
+            onChange={(e) => onChange(parse(e.target.value))} onFocus={(e) => { setPad(true); rest.onFocus?.(e); }} onClick={(e) => { setPad(true); rest.onClick?.(e); }}
             className="num w-full min-w-0 bg-transparent text-4xl font-extrabold outline-none placeholder:text-muted-foreground/50"
           />
           <button type="button" onClick={() => setPad((p) => !p)} aria-expanded={pad} aria-label="Kalkulator" className="grid size-9 shrink-0 place-items-center self-center rounded-full text-muted-foreground hover:bg-muted"><CalcIcon size={20} aria-hidden /></button>
         </div>
-        {pad && <Keypad value={value} onDone={(n) => { if (n !== null) { onChange(n); setPad(false); } }} />}
+        {pad && <Keypad key={value} value={value} onDone={(n) => { if (n !== null) { onChange(n); setPad(false); } }} />}
       </div>
     );
   }
   return (
-    <div className="relative">
-      <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 font-semibold text-muted-foreground" aria-hidden>Rp</span>
-      <Input {...rest} id={id} inputMode="numeric" autoComplete="off" value={text} placeholder="0" onChange={(e) => onChange(parse(e.target.value))} className="num pl-10" />
+    <div>
+      <div className="relative">
+        <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 font-semibold text-muted-foreground" aria-hidden>Rp</span>
+        <Input {...rest} id={id} inputMode="none" autoComplete="off" value={text} placeholder="0" onChange={(e) => onChange(parse(e.target.value))} onFocus={(e) => { setPad(true); rest.onFocus?.(e); }} onClick={(e) => { setPad(true); rest.onClick?.(e); }} className="num pl-10" />
+      </div>
+      {pad && <Keypad key={value} value={value} onDone={(n) => { if (n !== null) { onChange(n); setPad(false); } }} />}
     </div>
   );
 }

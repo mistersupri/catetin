@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { register, shot } from './helpers';
+import { pick, register, shot } from './helpers';
 
 test('beranda biru: kurs, avatar lucu, carousel dan navigasi kaca', async ({ page }) => {
   await register(page, 'Wulan');
@@ -92,4 +92,23 @@ test('konversi: angka besar tetap muat, tidak terpotong', async ({ page }) => {
   const clipped = await r.evaluate((el) => el.scrollWidth > el.clientWidth + 1 || getComputedStyle(el).textOverflow === 'ellipsis');
   expect(clipped).toBe(false);
   await shot(page, '64-konversi-angka-besar');
+});
+
+test('kolom nominal membuka kalkulator di layar, bukan keyboard sistem', async ({ page }) => {
+  await register(page, 'Lia');
+  await page.goto('/anggaran');
+  await page.getByRole('button', { name: '+ Anggaran' }).click();
+  const dlg = page.getByRole('dialog', { name: 'Buat anggaran' });
+  await pick(dlg, 'Kategori', 'Makan & Minum');
+  await dlg.getByRole('button', { name: 'Lanjut' }).click();
+  const field = dlg.getByLabel('Batas per bulan');
+  await expect(field).toHaveAttribute('inputmode', 'none'); // keeps the phone keyboard closed
+  await field.click();
+  await expect(dlg.getByRole('group', { name: 'Papan angka' })).toBeVisible();
+  await dlg.getByRole('button', { name: '5', exact: true }).click();
+  await dlg.getByRole('button', { name: '000', exact: true }).click();
+  await dlg.getByRole('button', { name: 'OK' }).click();
+  await expect(field).toHaveValue('5.000');
+  await expect(dlg.getByRole('group', { name: 'Papan angka' })).toBeHidden();
+  await shot(page, '65-kalkulator-nominal');
 });
